@@ -1,4 +1,5 @@
-name: Deploy site
+# Sync published lab to main + gh-pages. Triggered by push to main.
+name: Sync site
 
 on:
   push:
@@ -9,20 +10,38 @@ permissions:
   contents: write
 
 jobs:
-  deploy:
+  sync:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Publish gh-pages
+      - name: Fetch live app
+        run: |
+          curl -fsSL -A "Mozilla/5.0" "https://4mns48agvpwbn.doubao.link/app/app_17kcunws7h2" -o /tmp/index.html
+          ls -l /tmp/index.html
+          head -c 32 /tmp/index.html
+
+      - name: Sync main source
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp index.html /tmp/index.html
+          cp /tmp/index.html index.html
+          git add index.html
+          if git diff --cached --quiet; then
+            echo "main already up to date"
+          else
+            git commit -m "Sync virtual chemistry lab source [skip ci]"
+            git push origin main
+          fi
+
+      - name: Publish gh-pages
+        run: |
           git checkout --orphan gh-pages-sync
           git rm -rf .
           cp /tmp/index.html index.html
           git add index.html
-          git commit -m "Publish virtual chemistry lab"
+          git commit -m "Publish virtual chemistry lab [skip ci]"
           git push -f origin HEAD:gh-pages
