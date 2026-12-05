@@ -973,6 +973,29 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
 .apparatus.beaker-linked .delivery-svg{width:58px;height:34px}
 .delivery-svg .glass{stroke:rgba(205,235,255,.62);stroke-width:6;stroke-linecap:round;fill:none}
 .delivery-svg .shine{stroke:rgba(255,255,255,.55);stroke-width:1.4;stroke-linecap:round;fill:none}
+
+/* 双端导管：SVG 路径覆盖在烧杯上方，两端可独立拖动吸附 */
+.tube-layer{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:visible}
+.tube-link{position:absolute;inset:0;pointer-events:none}
+.tube-link svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.tube-outline{fill:none;stroke:#0a1119;stroke-width:6.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.tube-glass{fill:none;stroke:rgba(207,239,255,.72);stroke-width:3.8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 3px rgba(100,210,255,.30))}
+.tube-shine{fill:none;stroke:rgba(255,255,255,.58);stroke-width:.9;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.tube-handle{position:absolute;width:30px;height:30px;transform:translate(-50%,-50%);border-radius:50%;pointer-events:auto;cursor:grab;z-index:4;touch-action:none}
+.tube-handle::before{content:"";position:absolute;left:50%;top:50%;width:15px;height:15px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid rgba(215,244,255,.92);background:radial-gradient(circle at 35% 30%,rgba(18,29,42,.96),rgba(7,12,19,.98));box-shadow:0 0 0 3px rgba(8,15,24,.7),0 0 13px rgba(100,210,255,.42)}
+.tube-handle.free::before{border-style:dashed;border-color:rgba(100,210,255,.78);background:rgba(8,20,32,.86);box-shadow:0 0 0 3px rgba(8,15,24,.55),0 0 14px rgba(100,210,255,.35)}
+.tube-handle:hover::before,.tube-handle.active::before{border-color:#64d2ff;background:rgba(10,132,255,.55);box-shadow:0 0 0 4px rgba(10,132,255,.18),0 0 20px rgba(100,210,255,.9)}
+.tube-handle:active{cursor:grabbing}
+.tube-badge{position:absolute;transform:translate(-50%,-50%);font-size:8px;letter-spacing:.03em;color:#9ee7ff;background:rgba(5,17,29,.9);border:1px solid rgba(100,210,255,.42);border-radius:5px;padding:2px 6px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.3),0 0 12px rgba(10,132,255,.15)}
+.tube-port-layer{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:visible}
+.tube-port{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;opacity:0;transition:opacity .12s;pointer-events:none}
+.desk.tubing .tube-port{opacity:1}
+.tube-port i{width:9px;height:9px;border-radius:50%;border:1.5px solid rgba(100,210,255,.65);background:rgba(5,18,30,.75);box-shadow:0 0 10px rgba(100,210,255,.2);flex:0 0 auto}
+.tube-port span{font-size:7px;color:rgba(170,224,255,.82);white-space:nowrap;background:rgba(5,14,24,.72);border-radius:3px;padding:1px 3px}
+.tube-port.snap i{border-color:#fff;background:#64d2ff;box-shadow:0 0 0 4px rgba(100,210,255,.2),0 0 16px rgba(100,210,255,.9)}
+.tube-port.snap span{color:#fff;background:rgba(10,132,255,.75)}
+.beaker-card.tube-linked{border-color:rgba(100,210,255,.34)}
+.apparatus.tube-linked .app-inner{filter:drop-shadow(0 0 9px rgba(100,210,255,.42))}
 .app-trough .app-inner{width:96px;height:52px}
 .trough-body{position:absolute;left:2px;right:2px;bottom:2px;height:42px;border:1px solid rgba(195,228,255,.38);border-radius:5px 5px 8px 8px;background:linear-gradient(155deg,rgba(225,245,255,.16),rgba(90,130,165,.06));overflow:hidden;box-shadow:0 4px 8px rgba(0,0,0,.25)}
 .trough-body::before{content:"";position:absolute;left:4px;right:4px;top:4px;height:2px;background:rgba(255,255,255,.38);border-radius:2px}
@@ -1080,10 +1103,12 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
         <div class="desk-apparatus" id="deskApparatus"></div>
         <div class="beakers" id="beakers"></div>
         <div class="beaker-attach-layer" id="beakerAttachLayer"></div>
+        <div class="tube-layer" id="tubeLayer"></div>
+        <div class="tube-port-layer" id="tubePortLayer"></div>
         <div class="desk-caption">
           <span class="desk-status" id="deskStatus">桌面布置 · 点击器材互动</span>
           <i></i>
-          <span>拖动器材，靠近会自动组装</span>
+          <span>导管两端可连接烧杯、集气瓶、水槽或试管</span>
         </div>
       </div>
       <div class="bench-foot">
@@ -1136,7 +1161,8 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
     <ul>
       <li><b>加试剂：</b>从左侧试剂架拖一瓶到烧杯；也可以先点试剂、再点烧杯。试剂架支持搜索与分类。</li>
       <li><b>器材：</b>左侧切到「器材」，拖酒精灯、铁架台、试管、集气瓶、水槽、量筒、温度计等到桌面；点击器材互动，按住可挪位置。</li>
-      <li><b>自动组装：</b>把酒精灯拖到三脚架下方、石棉网拖到三脚架上、蒸发皿/坩埚拖到石棉网上、集气瓶拖进水槽、导管拖到集气瓶或烧杯、试管拖到试管架或铁架台上，松手会自动吸附成组。拖动组装底座可整体移动，拖开某个部件则拆下。</li>
+      <li><b>自动组装：</b>把酒精灯拖到三脚架下方、石棉网拖到三脚架上、蒸发皿/坩埚拖到石棉网上、集气瓶拖进水槽、试管拖到试管架或铁架台上，松手会自动吸附成组。拖动组装底座可整体移动，拖开某个部件则拆下。</li>
+      <li><b>双端导管：</b>先把导管拖到烧杯口、集气瓶口、水槽上沿或试管口附近，自动接上一端；再拖动两端的圆环，把另一端接到其他器材。两端可连接任意两种器材，拖动烧杯或器材时管路会跟随。</li>
       <li><b>桌面：</b>烧杯和器材都能按住拖动；点击烧杯可选中，双击倒掉，空白处可放下当前选中的器材。</li>
       <li><b>剂量：</b>实验台顶部可切换每次加入 10 / 20 / 30 mL 液体；指示剂固定 2 mL，固体每次 1 块。</li>
       <li><b>加热：</b>点击酒精灯点燃，拖到有溶液的烧杯下方即开始加热；烧杯下方「加热」也可。玻璃棒可搅拌，试管可从选中烧杯取样。</li>
@@ -1376,7 +1402,7 @@ const EQUIPMENT = [
   {id:'crucible',name:'坩埚',   en:'CRUCIBLE', desc:'点击开合坩埚盖，用于高温灼烧固体'},
   {id:'balance', name:'托盘天平',en:'BALANCE', desc:'点击查看称量提示，演示固体称量'},
   {id:'gasjar',  name:'集气瓶', en:'GAS JAR',  desc:'点击从有气体的烧杯收集气体；再点倒空'},
-  {id:'delivery',name:'导管',   en:'TUBING',   desc:'连接集气瓶或烧杯，演示气体导出'},
+  {id:'delivery',name:'导管',   en:'TUBING',   desc:'两端分别连接烧杯、集气瓶、水槽或试管'},
   {id:'trough',  name:'水槽',   en:'TROUGH',   desc:'点击注水/排水，可配合集气瓶排水集气'},
   {id:'spoon',   name:'燃烧匙', en:'SPOON',    desc:'点击取少量固体，放在酒精灯上灼烧'},
   {id:'cylinder',name:'量筒',   en:'CYLINDER', desc:'点击读取当前选中烧杯的体积'},
@@ -1395,8 +1421,6 @@ const ASSEMBLY_RULES = [
   {id:'lamp-tripod', child:'lamp', targets:['tripod','stand'], dxPx:0, dyPx:0, label:'酒精灯'},
   {id:'spoon-lamp', child:'spoon', targets:['lamp'], dxPx:0, dyPx:-66, label:'燃烧匙'},
   {id:'gasjar-trough', child:'gasjar', targets:['trough'], dxPx:0, dyPx:-10, label:'集气瓶'},
-  {id:'delivery-gasjar', child:'delivery', targets:['gasjar'], dxPx:14, dyPx:-58, label:'导管'},
-  {id:'delivery-beaker', child:'delivery', targets:['beaker'], dxPx:3, dyPx:24, label:'导管'},
   {id:'tube-rack', child:'tube', targets:['rack'], dxPx:-26, dyPx:-2, label:'试管'},
   {id:'tube-stand', child:'tube', targets:['stand'], dxPx:-16, dyPx:-58, label:'试管'}
 ];
@@ -1651,7 +1675,7 @@ const state = {
   tasks:Object.fromEntries(TASKS.map(t=>[t.id,false])),
   log:[], doseScale:1, shelfCat:'全部', shelfQ:'',
   shelfTab:'reagent', activeEquip:null, selectedApp:null,
-  apparatus:[], appSeq:0
+  apparatus:[], appSeq:0, tubeDrag:null, tubeHover:null
 };
 
 /* ---------- 基础工具 ---------- */
@@ -2705,7 +2729,7 @@ function makeApp(kind,x,y,extra){
     uid:'ap'+(++state.appSeq), kind:kind,
     x:Math.max(4,Math.min(96,x||50)), y:Math.max(8,Math.min(94,y||80)),
     lit:false, lid:false, water:false, vol:0, sample:null, gas:null, reading:'', hot:false, residue:false, steam:false, lastDishUI:0,
-    parentUid:null, assemblyRule:''
+    parentUid:null, assemblyRule:'', tubeA:null, tubeB:null, freeA:null, freeB:null
   }, extra||{});
 }
 
@@ -2819,6 +2843,328 @@ function beakerTarget(b){
     name:'烧杯 '+b.name, x:mouth.x, y:mouth.y
   };
 }
+
+/* ---------- 双端导管：端口识别、路径绘制与端点吸附 ---------- */
+function tubePorts(){
+  const desk=$('desk');
+  if(!desk) return [];
+  const dr=desk.getBoundingClientRect();
+  if(!dr.width || !dr.height) return [];
+  const ports=[];
+  state.beakers.forEach(function(b){
+    if(!b || !b.card) return;
+    const p=beakerMouth(b);
+    ports.push({
+      uid:beakerUid(b), kind:'beaker', label:'烧杯 '+b.name,
+      x:p.x, y:p.y, px:dr.left+dr.width*p.x/100, py:dr.top+dr.height*p.y/100,
+      beaker:b
+    });
+  });
+  state.apparatus.forEach(function(a){
+    if(!a || a.kind==='delivery') return;
+    if(a.kind!=='gasjar' && a.kind!=='trough' && a.kind!=='tube') return;
+    const el=document.querySelector('.apparatus[data-uid="'+a.uid+'"]');
+    if(!el) return;
+    const r=el.getBoundingClientRect();
+    const def=EQUIP_BY_ID[a.kind];
+    const yoff=Math.max(6,Math.min(12,r.height*.10));
+    const x=(r.left+r.width/2-dr.left)/dr.width*100;
+    const y=(r.top+yoff-dr.top)/dr.height*100;
+    ports.push({
+      uid:a.uid, kind:a.kind, label:def?def.name:a.kind,
+      x:x, y:y, px:dr.left+dr.width*x/100, py:dr.top+dr.height*y/100,
+      app:a
+    });
+  });
+  return ports;
+}
+function findTubePort(uid, ports){
+  if(!uid) return null;
+  const list=ports||tubePorts();
+  return list.find(function(p){ return p.uid===uid; }) || null;
+}
+function ensureTubeFreeEnds(a){
+  if(!a) return;
+  if(!a.freeA) a.freeA={x:Math.max(3,Math.min(97,a.x-5)),y:Math.max(6,Math.min(94,a.y))};
+  if(!a.freeB) a.freeB={x:Math.max(3,Math.min(97,a.x+5)),y:Math.max(6,Math.min(94,a.y))};
+}
+function tubeEndPoint(a,end,ports){
+  const uid=end==='A'?a.tubeA:a.tubeB;
+  if(uid){
+    const p=findTubePort(uid, ports);
+    if(p) return p;
+  }
+  ensureTubeFreeEnds(a);
+  const f=a['free'+end]||{x:a.x,y:a.y};
+  return {x:f.x, y:f.y, free:true, label:'未连接'};
+}
+function tubeOtherUid(a,end){
+  return end==='A'?a.tubeB:a.tubeA;
+}
+function tubeTitle(a,ports){
+  const A=tubeEndPoint(a,'A',ports), B=tubeEndPoint(a,'B',ports);
+  const la=A.free?'':A.label;
+  const lb=B.free?'':B.label;
+  if(la && lb) return la+' ↔ '+lb;
+  if(la) return la+' ↔ 待连接';
+  if(lb) return '待连接 ↔ '+lb;
+  return '导管 · 待连接';
+}
+function tubeRoute(a,ports){
+  const A=tubeEndPoint(a,'A',ports), B=tubeEndPoint(a,'B',ports);
+  const routeY=Math.max(4.5, Math.min(A.y,B.y)-6.5);
+  const dx=Math.abs(B.x-A.x);
+  let d='';
+  if(dx<1){
+    d='M '+A.x.toFixed(2)+' '+A.y.toFixed(2)+' L '+B.x.toFixed(2)+' '+B.y.toFixed(2);
+  }else{
+    const dir=B.x>A.x?1:-1;
+    const r=Math.min(3.2,Math.max(1.1,dx/3),Math.max(1.1,A.y-routeY-.3),Math.max(1.1,B.y-routeY-.3));
+    d='M '+A.x.toFixed(2)+' '+A.y.toFixed(2)+
+      ' L '+A.x.toFixed(2)+' '+(routeY+r).toFixed(2)+
+      ' Q '+A.x.toFixed(2)+' '+routeY.toFixed(2)+' '+(A.x+dir*r).toFixed(2)+' '+routeY.toFixed(2)+
+      ' L '+(B.x-dir*r).toFixed(2)+' '+routeY.toFixed(2)+
+      ' Q '+B.x.toFixed(2)+' '+routeY.toFixed(2)+' '+B.x.toFixed(2)+' '+(routeY+r).toFixed(2)+
+      ' L '+B.x.toFixed(2)+' '+B.y.toFixed(2);
+  }
+  return {d:d, A:A, B:B, midX:(A.x+B.x)/2, midY:routeY};
+}
+function renderTubePortLayer(ports){
+  const layer=$('tubePortLayer');
+  if(!layer) return;
+  const list=ports||tubePorts();
+  layer.innerHTML=list.map(function(p){
+    const hover=state.tubeHover===p.uid?' snap':'';
+    return '<div class="tube-port'+hover+'" style="left:'+p.x.toFixed(2)+'%;top:'+p.y.toFixed(2)+'%"><i></i><span>'+p.label+'</span></div>';
+  }).join('');
+}
+function renderTubeLayer(){
+  const layer=$('tubeLayer');
+  if(!layer) return;
+  const ports=tubePorts();
+  const active=state.tubeDrag&&state.tubeDrag.a;
+  layer.innerHTML='';
+  state.apparatus.forEach(function(a){
+    if(a.kind!=='delivery') return;
+    const isActive=active===a;
+    if(!a.tubeA && !a.tubeB && !isActive) return;
+    const route=tubeRoute(a,ports);
+    const title=tubeTitle(a,ports);
+    const wrap=document.createElement('div');
+    wrap.className='tube-link';
+    wrap.dataset.uid=a.uid;
+    const badgeY=Math.max(7,route.midY-2.4);
+    wrap.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
+      '<path class="tube-outline" d="'+route.d+'"></path>'+
+      '<path class="tube-glass" d="'+route.d+'"></path>'+
+      '<path class="tube-shine" d="'+route.d+'"></path>'+
+      '</svg>'+
+      '<div class="tube-badge" style="left:'+route.midX.toFixed(2)+'%;top:'+badgeY.toFixed(2)+'%">连接 · '+title+'</div>';
+    ['A','B'].forEach(function(end){
+      const p=tubeEndPoint(a,end,ports);
+      const linked=end==='A'?!!a.tubeA:!!a.tubeB;
+      const h=document.createElement('div');
+      h.className='tube-handle '+(linked?'linked':'free')+(state.tubeDrag&&state.tubeDrag.a===a&&state.tubeDrag.end===end?' active':'');
+      h.style.left=p.x+'%';
+      h.style.top=p.y+'%';
+      h.title='导管端点 '+end+' · 拖动连接器材';
+      h.addEventListener('pointerdown', function(ev){ bindTubeEndDrag(ev,a,end); });
+      wrap.appendChild(h);
+    });
+    layer.appendChild(wrap);
+  });
+  renderTubePortLayer(ports);
+}
+function nearestTubePortToClient(clientX,clientY,excludeUid){
+  const ports=tubePorts();
+  let best=null;
+  ports.forEach(function(p){
+    if(p.uid===excludeUid) return;
+    const d=Math.hypot(p.px-clientX,p.py-clientY);
+    if(d<=64 && (!best || d<best.d)) best={port:p,d:d};
+  });
+  return best;
+}
+function autoConnectTube(a,radiusPx){
+  ensureTubeFreeEnds(a);
+  const desk=$('desk');
+  if(!desk) return 0;
+  const dr=desk.getBoundingClientRect();
+  if(!dr.width || !dr.height) return 0;
+  const cx=dr.left+dr.width*a.x/100, cy=dr.top+dr.height*a.y/100;
+  const ports=tubePorts();
+  const candidates=ports.map(function(p){
+    return {port:p, d:Math.hypot(p.px-cx,p.py-cy)};
+  }).filter(function(x){
+    return x.port.uid!==a.tubeA && x.port.uid!==a.tubeB && x.d<=radiusPx;
+  }).sort(function(x,y){ return x.d-y.d; });
+  if(!candidates.length) return 0;
+  if(!a.tubeA) a.tubeA=candidates[0].port.uid;
+  if(!a.tubeB){
+    const second=candidates.find(function(x){ return x.port.uid!==a.tubeA; });
+    if(second) a.tubeB=second.port.uid;
+  }
+  if(!a.tubeA) a.tubeA=candidates[0].port.uid;
+  if(!a.tubeA || !a.tubeB) ensureTubeFreeEnds(a);
+  if((!!a.tubeA)!==(!!a.tubeB)){
+    const linkedUid=a.tubeA||a.tubeB;
+    const p=findTubePort(linkedUid,ports);
+    if(p){
+      const end=a.tubeA?'B':'A';
+      a['free'+end]={x:Math.max(4,Math.min(96,p.x+(end==='B'?10:-10))),y:Math.max(6,Math.min(94,p.y))};
+    }
+  }
+  return (a.tubeA?1:0)+(a.tubeB?1:0);
+}
+function updateTubeLinkedClasses(){
+  const linked=[];
+  state.apparatus.forEach(function(a){
+    if(a.kind!=='delivery') return;
+    if(a.tubeA) linked.push(a.tubeA);
+    if(a.tubeB) linked.push(a.tubeB);
+  });
+  document.querySelectorAll('.beaker-card').forEach(function(card){ card.classList.remove('tube-linked'); });
+  document.querySelectorAll('.apparatus').forEach(function(el){ el.classList.remove('tube-linked'); });
+  linked.forEach(function(uid){
+    const b=beakerByUid(uid);
+    if(b && b.card){ b.card.classList.add('tube-linked'); return; }
+    const el=document.querySelector('.apparatus[data-uid="'+uid+'"]');
+    if(el) el.classList.add('tube-linked');
+  });
+}
+function setTubeDraggingUI(on){
+  const desk=$('desk');
+  if(desk) desk.classList.toggle('tubing',!!on);
+  document.body.classList.toggle('tubing',!!on);
+  if(!on) state.tubeHover=null;
+}
+function bindTubeDrag(ev, el, a){
+  if(ev.button!==0) return;
+  ev.preventDefault();
+  const desk=$('desk');
+  if(!desk) return;
+  const rect=desk.getBoundingClientRect();
+  const sx=ev.clientX, sy=ev.clientY;
+  const startX=a.x, startY=a.y;
+  let moved=false;
+  state.selectedApp=a.uid;
+  const apps=document.querySelectorAll('.apparatus');
+  for(let i=0;i<apps.length;i++) apps[i].classList.toggle('selected', apps[i]===el);
+  setTubeDraggingUI(true);
+  function onMove(e){
+    const dx=(e.clientX-sx)/rect.width*100;
+    const dy=(e.clientY-sy)/rect.height*100;
+    if(Math.abs(dx)>0.45 || Math.abs(dy)>0.45) moved=true;
+    if(!moved) return;
+    a.x=Math.max(4,Math.min(96,startX+dx));
+    a.y=Math.max(8,Math.min(94,startY+dy));
+    el.style.left=a.x+'%';
+    el.style.top=a.y+'%';
+    el.style.zIndex='20';
+    if(a.freeA){ a.freeA.x=Math.max(3,Math.min(97,a.x-5)); a.freeA.y=a.y; }
+    if(a.freeB){ a.freeB.x=Math.max(3,Math.min(97,a.x+5)); a.freeB.y=a.y; }
+    const near=nearestTubePortToClient(e.clientX,e.clientY,null);
+    state.tubeHover=near?near.port.uid:null;
+    renderTubePortLayer();
+  }
+  function onUp(e){
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    if(e && e.type==='pointercancel'){
+      setTubeDraggingUI(false);
+      state.tubeHover=null;
+      renderApparatus();
+      return;
+    }
+    setTubeDraggingUI(false);
+    if(!moved){ interactApp(a); return; }
+    const n=autoConnectTube(a,180);
+    renderApparatus();
+    updateLampHeating();
+    if(n>=2){
+      toast('导管已连接 · '+tubeTitle(a));
+      log(null,'导管连接：'+(tubeTitle(a).replace(/^连接 · /,'')),'','sys');
+    }else if(n===1){
+      toast('导管一端已连接，拖动另一端继续');
+      log(null,'导管一端连接：'+tubeTitle(a),'','sys');
+    }else{
+      toast('已放置导管，拖动两端接口连接器材');
+    }
+  }
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+}
+function bindTubeEndDrag(ev, a, end){
+  if(ev.button!==0) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const start=tubeEndPoint(a,end);
+  a['tube'+end]=null;
+  a['free'+end]={x:start.x,y:start.y};
+  state.tubeDrag={a:a,end:end};
+  state.tubeHover=null;
+  setTubeDraggingUI(true);
+  renderTubeLayer();
+  let moved=false;
+  function onMove(e){
+    moved=true;
+    const desk=$('desk');
+    if(!desk) return;
+    const rect=desk.getBoundingClientRect();
+    a['free'+end]={
+      x:Math.max(3,Math.min(97,(e.clientX-rect.left)/rect.width*100)),
+      y:Math.max(6,Math.min(94,(e.clientY-rect.top)/rect.height*100))
+    };
+    const near=nearestTubePortToClient(e.clientX,e.clientY,tubeOtherUid(a,end));
+    state.tubeHover=near?near.port.uid:null;
+    renderTubeLayer();
+  }
+  function onUp(e){
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    if(e && e.type==='pointercancel'){
+      state.tubeDrag=null;
+      state.tubeHover=null;
+      setTubeDraggingUI(false);
+      if(!a.tubeA && !a.tubeB){
+        a.x=Math.max(4,Math.min(96,(a.freeA.x+a.freeB.x)/2));
+        a.y=Math.max(8,Math.min(94,(a.freeA.y+a.freeB.y)/2));
+        a.freeA={x:Math.max(3,Math.min(97,a.x-5)),y:a.y};
+        a.freeB={x:Math.max(3,Math.min(97,a.x+5)),y:a.y};
+      }
+      renderApparatus();
+      updateLampHeating();
+      return;
+    }
+    const near=nearestTubePortToClient(e.clientX,e.clientY,tubeOtherUid(a,end));
+    let connected=false;
+    if(near){
+      a['tube'+end]=near.port.uid;
+      a['free'+end]={x:near.port.x,y:near.port.y};
+      connected=true;
+      toast('导管端点已连接 · '+near.port.label);
+      log(null,'导管端点连接：'+near.port.label,'','sys');
+    }
+    state.tubeDrag=null;
+    setTubeDraggingUI(false);
+    if(!a.tubeA && !a.tubeB){
+      a.x=Math.max(4,Math.min(96,(a.freeA.x+a.freeB.x)/2));
+      a.y=Math.max(8,Math.min(94,(a.freeA.y+a.freeB.y)/2));
+      a.freeA={x:Math.max(3,Math.min(97,a.x-5)),y:a.y};
+      a.freeB={x:Math.max(3,Math.min(97,a.x+5)),y:a.y};
+    }
+    renderApparatus();
+    updateLampHeating();
+    if(!connected && !moved) toast('拖动导管端点连接器材');
+  }
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+}
+
 function assemblyPosition(target, rule){
   const desk=$('desk');
   if(!desk) return {x:target.x,y:target.y};
@@ -3003,7 +3349,9 @@ function renderApparatus(){
     if(!def) return;
     const kids=appChildren(a.uid);
     const beakerParent=beakerByUid(a.parentUid);
-    const assembled=!!a.parentUid || kids.length>0;
+    const tubeLinked=a.kind==='delivery' && !!(a.tubeA || a.tubeB || (state.tubeDrag && state.tubeDrag.a===a));
+    const assembled=!!a.parentUid || kids.length>0 || (a.kind==='delivery' && !!(a.tubeA||a.tubeB));
+    if(tubeLinked) return;
     const el=document.createElement('div');
     el.className='apparatus app-'+a.kind+(state.selectedApp===a.uid?' selected':'')+(assembled?' assembled':'');
     el.classList.toggle('has-gauze', a.kind==='tripod' && kids.some(function(k){ return k.kind==='gauze'; }));
@@ -3027,19 +3375,21 @@ function renderApparatus(){
     if(kids.length) z=Math.max(z,3);
     el.style.zIndex=z;
     const extra=a.gas?(' · '+gasLabel(a.gas.id)):(a.reading?(' · '+a.reading):'');
-    el.title=def.name+extra+(beakerParent?(' · 连接烧杯 '+beakerParent.name):'')+(assembled?' · 已组装':'')+' · '+def.desc;
+    const tubeText=(a.kind==='delivery' && (a.tubeA||a.tubeB))?(' · '+tubeTitle(a)):'';
+    el.title=def.name+extra+tubeText+(beakerParent?(' · 连接烧杯 '+beakerParent.name):'')+(assembled?' · 已组装':'')+' · '+def.desc;
     el.innerHTML='<div class="app-inner">'+apparatusInner(a)+'</div>'+
       (kids.length?'<div class="app-badge">组装 · '+appGroupTitle(a)+'</div>':
        beakerParent?'<div class="app-badge">连接 · 烧杯 '+beakerParent.name+'</div>':'')+
       '<div class="app-label">'+def.name+extra+'</div>';
-    el.addEventListener('pointerdown', function(ev){ bindAppDrag(ev, el, a); });
+    if(a.kind==='delivery'){
+      el.addEventListener('pointerdown', function(ev){ bindTubeDrag(ev, el, a); });
+    }else{
+      el.addEventListener('pointerdown', function(ev){ bindAppDrag(ev, el, a); });
+    }
     (beakerParent && attachLayer ? attachLayer : layer).appendChild(el);
   });
-  document.querySelectorAll('.beaker-card').forEach(function(card){ card.classList.remove('has-delivery'); });
-  state.apparatus.forEach(function(a){
-    const b=beakerByUid(a.parentUid);
-    if(b && b.card) b.card.classList.add('has-delivery');
-  });
+  updateTubeLinkedClasses();
+  renderTubeLayer();
   renderAssemblyLinks();
   updateDeskStatus();
 }
@@ -3049,7 +3399,9 @@ function updateDeskStatus(){
   if(!el) return;
   const lit=state.apparatus.filter(function(a){ return a.kind==='lamp' && a.lit; }).length;
   const mounted=state.apparatus.filter(function(a){ return !!a.parentUid; }).length;
-  el.textContent='桌面 '+state.apparatus.length+' 件器材'+(mounted?(' · 组装 '+mounted+' 件'):'')+(lit?(' · 酒精灯 '+lit+' 盏点燃'):'');
+  const linkedTubes=state.apparatus.filter(function(a){ return a.kind==='delivery' && a.tubeA && a.tubeB; }).length;
+  const count=mounted+linkedTubes;
+  el.textContent='桌面 '+state.apparatus.length+' 件器材'+(count?(' · 组装 '+count+' 件'):'')+(lit?(' · 酒精灯 '+lit+' 盏点燃'):'');
 }
 
 function bindAppDrag(ev, el, a){
@@ -3090,6 +3442,7 @@ function bindAppDrag(ev, el, a){
       }
     });
     highlightSnapCandidate(a);
+    if(state.apparatus.some(function(t){ return t.kind==='delivery' && (t.tubeA||t.tubeB); })) renderTubeLayer();
   }
   function onUp(){
     window.removeEventListener('pointermove', onMove);
@@ -3139,11 +3492,41 @@ function addApparatus(kind,x,y){
   for(let i=0;i<eqs.length;i++) eqs[i].classList.remove('selected');
   renderApparatus();
   updateLampHeating();
+  if(kind==='delivery'){
+    const n=autoConnectTube(a,80);
+    if(n){
+      renderApparatus();
+      toast(n>=2?('导管已连接 · '+tubeTitle(a)):'导管一端已连接，拖动另一端继续');
+      log(null,'导管连接：'+tubeTitle(a),'','sys');
+    }else{
+      toast('已放置「导管」，拖动两端接口连接器材');
+    }
+    return;
+  }
   if(!tryAssemble(a)) toast('已把「'+def.name+'」放到桌面');
 }
 
+function tubeBeakerForApp(app){
+  if(!app) return null;
+  const tubes=state.apparatus.filter(function(t){ return t.kind==='delivery'; });
+  for(let i=0;i<tubes.length;i++){
+    const t=tubes[i];
+    if(t.tubeA===app.uid){
+      const b=beakerByUid(t.tubeB);
+      if(b) return b;
+    }
+    if(t.tubeB===app.uid){
+      const b=beakerByUid(t.tubeA);
+      if(b) return b;
+    }
+  }
+  return null;
+}
+
 function collectGas(a){
-  const b=state.beakers[state.selected];
+  const tubeBeaker=tubeBeakerForApp(a);
+  const viaTube=!!tubeBeaker;
+  const b=tubeBeaker||state.beakers[state.selected];
   if(a.gas){
     a.gas=null;
     renderApparatus();
@@ -3162,7 +3545,7 @@ function collectGas(a){
   if((b.gas[id]||0)<=EPS) delete b.gas[id];
   renderApparatus();
   updateDeskStatus();
-  log(null,'集气瓶从烧杯 '+b.name+' 收集到 '+gasLabel(id),'','sys');
+  log(null,'集气瓶'+(viaTube?'通过导管':'')+'从烧杯 '+b.name+' 收集到 '+gasLabel(id),'','sys');
   toast('集气瓶收集到 '+gasLabel(id));
 }
 
@@ -3197,12 +3580,11 @@ function interactApp(a){
   }
   if(a.kind==='gasjar'){ collectGas(a); return; }
   if(a.kind==='delivery'){
-    const gj=state.apparatus.find(function(x){ return x.kind==='gasjar'; });
-    if(gj && gj.gas){
-      log(null,'导管已连接集气瓶，'+gasLabel(gj.gas.id)+' 可导出','','sys');
-      toast('导管已连接 · '+gasLabel(gj.gas.id)+' 可导出');
-    } else {
-      toast('把导管接到集气瓶，先从烧杯收集一瓶气体');
+    if(a.tubeA || a.tubeB){
+      log(null,'导管连接：'+tubeTitle(a),'','sys');
+      toast('导管已连接 · '+tubeTitle(a));
+    }else{
+      toast('拖动导管两端接口，连接烧杯、集气瓶、水槽或试管');
     }
     return;
   }
@@ -3534,6 +3916,7 @@ function syncBeakerAttachments(b, dx, dy){
     });
   });
   renderAssemblyLinks();
+  renderTubeLayer();
 }
 
 function relayoutBeakerAttachments(){
@@ -3551,7 +3934,7 @@ function relayoutBeakerAttachments(){
     changed=true;
   });
   if(changed) renderApparatus();
-  else renderAssemblyLinks();
+  else { renderAssemblyLinks(); renderTubeLayer(); }
 }
 
 function resetBeakerLayout(){
@@ -3770,6 +4153,18 @@ window.__lab={
   audit:function(){ return auditEquations(); },
   apparatus:function(){ return state.apparatus; },
   addApp:function(kind,x,y){ addApparatus(kind,x,y); },
+  connectTube:function(uidA,uidB){
+    const t=state.apparatus.find(function(a){ return a.kind==='delivery'; });
+    if(!t) return null;
+    t.tubeA=uidA||null;
+    t.tubeB=uidB||null;
+    ensureTubeFreeEnds(t);
+    renderApparatus();
+    return tubeTitle(t);
+  },
+  tubePorts:function(){
+    return tubePorts().map(function(p){ return {uid:p.uid,label:p.label,x:p.x,y:p.y}; });
+  },
   app:function(uid){
     const a=state.apparatus.find(function(x){ return x.uid===uid; });
     if(a) interactApp(a);
