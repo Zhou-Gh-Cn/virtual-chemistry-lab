@@ -1,3 +1,4 @@
+# Sync published lab to main + gh-pages. Triggered by push to main.
 name: Sync site
 
 on:
