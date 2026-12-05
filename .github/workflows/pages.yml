@@ -1,4 +1,4 @@
-# Sync published lab to main + gh-pages. Triggered by push to main.
+# Sync lab source to main + gh-pages. Triggered by push to main.
 name: Sync site
 
 on:
@@ -18,9 +18,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fetch live app
+      - name: Fetch published source
         run: |
-          curl -fsSL -A "Mozilla/5.0" "https://4mns48agvpwbn.doubao.link/app/app_17kcunws7h2?sync=${GITHUB_RUN_ID}" -o /tmp/index.html
+          curl -fsSL -A "Mozilla/5.0" "https://aka.doubaocdn.com/s/9Zdly8uVAE" -o /tmp/index.html
           ls -l /tmp/index.html
           head -c 32 /tmp/index.html
 
