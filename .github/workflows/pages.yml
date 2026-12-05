@@ -1,4 +1,4 @@
-name: Deploy Pages
+name: Sync site
 
 on:
   push:
@@ -7,55 +7,40 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
-  deploy:
+  sync:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Sync source from live app
+      - name: Fetch live app
         run: |
-          curl -fsSL "https://4mns48agvpwbn.doubao.link/app/app_17kcunws7h2" -o index.html
-          ls -l index.html
-          head -c 32 index.html
+          curl -fsSL -A "Mozilla/5.0" "https://4mns48agvpwbn.doubao.link/app/app_17kcunws7h2" -o /tmp/index.html
+          ls -l /tmp/index.html
+          head -c 32 /tmp/index.html
 
-      - name: Commit source
+      - name: Sync main source
         run: |
-          if [ -n "$(git status --porcelain index.html)" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp /tmp/index.html index.html
+          git add index.html
+          if git diff --cached --quiet; then
+            echo "main already up to date"
+          else
             git commit -m "Sync virtual chemistry lab source [skip ci]"
-            git push
+            git push origin main
           fi
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-
-      - name: Stage site
+      - name: Publish gh-pages
         run: |
-          mkdir -p _site
-          cp index.html _site/index.html
-          touch _site/.nojekyll
-
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          git checkout --orphan gh-pages-sync
+          git rm -rf .
+          cp /tmp/index.html index.html
+          git add index.html
+          git commit -m "Publish virtual chemistry lab [skip ci]"
+          git push -f origin HEAD:gh-pages
