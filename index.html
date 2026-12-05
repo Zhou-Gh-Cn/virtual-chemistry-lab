@@ -1,0 +1,1551 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>虚拟化学实验室 · Virtual Chemistry Lab</title>
+<style>
+  :root{
+    --bg:#05080e;
+    --panel:rgba(12,19,31,.86);
+    --line:rgba(130,170,230,.13);
+    --line2:rgba(130,170,230,.24);
+    --text:#e7eefb;
+    --muted:#8795ab;
+    --accent:#45d6bf;
+    --accent2:#6c9dff;
+    --warn:#f0b25a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:
+      radial-gradient(900px 520px at 50% -8%, rgba(60,120,220,.20), transparent 65%),
+      radial-gradient(760px 520px at 12% 108%, rgba(40,190,170,.10), transparent 62%),
+      radial-gradient(700px 480px at 92% 100%, rgba(90,110,220,.08), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+
+  /* ---------- 顶栏 ---------- */
+  header{display:flex;align-items:center;gap:16px;padding:14px 22px 10px;flex:0 0 auto}
+  .brand{display:flex;align-items:center;gap:11px;min-width:0}
+  .logo{
+    width:40px;height:40px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(150deg,#13233d,#0a1220);
+    border:1px solid rgba(110,170,255,.32);
+    display:grid;place-items:center;
+    box-shadow:0 0 24px rgba(70,150,255,.22), inset 0 0 16px rgba(70,150,255,.10);
+  }
+  .logo svg{width:23px;height:23px}
+  .brand h1{margin:0;font-size:15px;font-weight:600;letter-spacing:.05em;white-space:nowrap}
+  .brand p{margin:3px 0 0;font-size:9px;color:#647289;letter-spacing:.22em;white-space:nowrap}
+  .head-note{
+    display:flex;align-items:center;gap:7px;margin-left:8px;
+    font-size:10.5px;color:#6f8098;letter-spacing:.06em;
+  }
+  .head-note .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 9px rgba(69,214,191,.9);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  .head-actions{margin-left:auto;display:flex;gap:8px}
+  .btn{
+    border:1px solid rgba(120,170,255,.34);
+    background:linear-gradient(150deg,#2f56a8,#223d78);
+    color:#eef4ff;font-size:12.5px;font-family:inherit;font-weight:500;
+    padding:8px 15px;border-radius:10px;cursor:pointer;
+    box-shadow:0 8px 20px rgba(30,60,140,.28), inset 0 1px 0 rgba(255,255,255,.18);
+    transition:filter .15s, transform .06s;
+  }
+  .btn:hover{filter:brightness(1.12)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{
+    background:rgba(255,255,255,.02);border-color:rgba(255,255,255,.12);
+    color:#a9b6ca;box-shadow:none;
+  }
+  .btn.ghost:hover{color:#eaf1ff;border-color:rgba(120,170,255,.42);background:rgba(90,140,255,.08)}
+
+  /* ---------- 主区 ---------- */
+  main{
+    display:grid;grid-template-columns:252px minmax(0,1fr) 332px;
+    gap:12px;padding:0 18px 16px;flex:1 1 auto;min-height:0;
+  }
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:16px;
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 18px 50px rgba(0,0,0,.35);
+    min-height:0;
+  }
+  .panel-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:12px 14px;border-bottom:1px solid var(--line);flex:0 0 auto;
+  }
+  .panel-head h2{margin:0;font-size:12px;letter-spacing:.14em;color:#a9b8ce;font-weight:600}
+  .panel-head .en{font-size:8.5px;letter-spacing:.2em;color:#556379;white-space:nowrap}
+
+  /* ---------- 试剂架 ---------- */
+  #shelf{display:flex;flex-direction:column;overflow:hidden}
+  .reagent-list{
+    overflow-y:auto;padding:7px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;
+    scrollbar-width:thin;
+  }
+  .reagent-list::-webkit-scrollbar{width:6px}
+  .reagent-list::-webkit-scrollbar-thumb{background:rgba(120,160,220,.22);border-radius:4px}
+  .reagent{
+    position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;
+    padding:7px 2px 6px;border-radius:9px;border:1px solid transparent;
+    background:rgba(255,255,255,.015);cursor:grab;transition:.14s;
+    user-select:none;
+  }
+  .reagent:hover{background:rgba(110,160,255,.07);border-color:rgba(120,170,255,.24);transform:translateY(-1px)}
+  .reagent.selected{background:rgba(69,214,191,.11);border-color:rgba(69,214,191,.55);box-shadow:0 0 0 1px rgba(69,214,191,.22),0 8px 20px rgba(0,0,0,.3)}
+  .reagent.dragging{opacity:.35}
+  .reagent .tp{position:absolute;top:7px;right:8px;width:5px;height:5px;border-radius:50%}
+  .bottle{position:relative;width:30px;height:48px;margin:0 auto}
+  .bottle .cap{position:absolute;top:0;left:50%;transform:translateX(-50%);width:14px;height:7px;border-radius:2px;background:#3b4759;box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+  .bottle .neck{position:absolute;top:6px;left:50%;transform:translateX(-50%);width:17px;height:8px;background:rgba(160,200,240,.12);border:1px solid rgba(170,210,255,.24);border-bottom:0;border-radius:3px 3px 0 0}
+  .bottle .body{
+    position:absolute;top:13px;left:2px;right:2px;bottom:2px;border-radius:5px 5px 7px 7px;
+    background:linear-gradient(160deg,rgba(190,220,255,.15),rgba(120,160,220,.05));
+    border:1px solid rgba(175,210,255,.26);overflow:hidden;
+  }
+  .bottle .fill{position:absolute;left:2px;right:2px;bottom:2px;height:56%;background:var(--c);opacity:.82;border-radius:2px 2px 5px 5px;box-shadow:0 0 10px var(--c)}
+  .bottle .shine{position:absolute;left:4px;top:6px;width:3px;height:20px;border-radius:2px;background:linear-gradient(180deg,rgba(255,255,255,.5),transparent)}
+  .reagent .nm{font-size:9.5px;color:#cdd8ea;text-align:center;line-height:1.25;white-space:nowrap}
+  .reagent .fm{font-family:"Cascadia Code",Consolas,monospace;font-size:8.5px;color:#6d7c93;line-height:1}
+
+  /* ---------- 实验台 ---------- */
+  #bench{
+    position:relative;display:flex;flex-direction:column;min-height:0;overflow:hidden;
+    border-radius:18px;border:1px solid var(--line);
+    background:
+      radial-gradient(760px 300px at 50% 108%, rgba(50,190,170,.13), transparent 70%),
+      linear-gradient(180deg, rgba(12,20,34,.74), rgba(7,11,19,.92));
+    box-shadow:0 24px 60px rgba(0,0,0,.4);
+  }
+  #bench::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(120,170,255,.05) 1px, transparent 1px),linear-gradient(90deg, rgba(120,170,255,.05) 1px, transparent 1px);
+    background-size:28px 28px;
+    mask-image:radial-gradient(72% 72% at 50% 42%, #000 25%, transparent 100%);
+    -webkit-mask-image:radial-gradient(72% 72% at 50% 42%, #000 25%, transparent 100%);
+  }
+  #bench::after{
+    content:"";position:absolute;left:0;right:0;bottom:0;height:130px;pointer-events:none;
+    background:linear-gradient(180deg,transparent,rgba(26,62,82,.22));
+  }
+  .bench-top{
+    position:relative;display:flex;align-items:center;justify-content:space-between;
+    padding:14px 18px 0;flex:0 0 auto;z-index:2;
+  }
+  .bench-top .tag{
+    font-size:9.5px;letter-spacing:.2em;color:#5d6d84;
+    display:flex;align-items:center;gap:8px;
+  }
+  .bench-top .tag i{display:block;width:18px;height:1px;background:linear-gradient(90deg,rgba(120,170,255,.5),transparent)}
+  .bench-top .mode{
+    font-size:10px;color:#7fd8c9;letter-spacing:.08em;
+    border:1px solid rgba(69,214,191,.28);background:rgba(69,214,191,.08);
+    padding:3px 9px;border-radius:999px;
+  }
+  .beakers{
+    position:relative;z-index:2;display:flex;gap:8px;justify-content:center;align-items:center;
+    padding:6px 8px 0;flex:1 1 auto;min-height:0;overflow-x:auto;overflow-y:hidden;
+  }
+  .beaker-card{
+    position:relative;width:214px;display:flex;flex-direction:column;align-items:center;
+    border-radius:14px;border:1px solid transparent;transition:.16s;cursor:pointer;
+    padding:6px 0 4px;
+  }
+  .beaker-card:hover{background:rgba(120,170,255,.04)}
+  .beaker-card.selected{border-color:rgba(69,214,191,.34);background:rgba(69,214,191,.05);box-shadow:0 0 0 1px rgba(69,214,191,.12),0 18px 40px rgba(0,0,0,.32)}
+  .beaker-card.drop{border-color:rgba(69,214,191,.8);background:rgba(69,214,191,.10);box-shadow:0 0 24px rgba(69,214,191,.18)}
+  .b-head{display:flex;align-items:center;justify-content:space-between;width:186px;padding:2px 2px 0}
+  .b-head .tag{
+    font-family:"Cascadia Code",Consolas,monospace;font-size:10px;color:#8fa3c0;letter-spacing:.08em;
+  }
+  .b-head .tag b{color:#cfe0ff;font-weight:600}
+  .b-head .b-temp{font-family:"Cascadia Code",Consolas,monospace;font-size:10px;color:#7c8aa1}
+  .beaker-card canvas{display:block;margin-top:-2px}
+  .b-meta{
+    display:flex;align-items:center;justify-content:space-between;width:170px;
+    font-family:"Cascadia Code",Consolas,monospace;font-size:10.5px;color:#8494ac;
+    padding:2px 2px 0;
+  }
+  .b-meta .vol{color:#b9c9e0}
+  .b-actions{display:flex;gap:6px;margin-top:6px;opacity:.35;transition:.15s}
+  .beaker-card:hover .b-actions,.beaker-card.selected .b-actions{opacity:1}
+  .b-actions button{
+    border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.02);
+    color:#93a2b8;font-size:10px;font-family:inherit;padding:3px 9px;border-radius:7px;cursor:pointer;transition:.14s;
+  }
+  .b-actions button:hover{color:#e6efff;border-color:rgba(120,170,255,.42);background:rgba(90,140,255,.10)}
+  .bench-foot{
+    position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:12px;
+    padding:10px 12px 14px;font-size:10px;color:#5b6a81;letter-spacing:.04em;
+  }
+  .bench-foot i{width:3px;height:3px;border-radius:50%;background:rgba(140,180,240,.35)}
+
+  /* ---------- 右侧 ---------- */
+  #side{display:flex;flex-direction:column;gap:10px;min-height:0}
+  .side-panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    box-shadow:0 18px 50px rgba(0,0,0,.32);min-height:0;
+  }
+  .tasks{padding-bottom:4px;flex:0 0 auto}
+  .task{
+    display:flex;gap:9px;align-items:flex-start;
+    margin:0 9px 5px;padding:8px 9px;border-radius:10px;
+    border:1px solid rgba(255,255,255,.05);background:rgba(255,255,255,.014);
+    transition:.18s;
+  }
+  .task:first-of-type{margin-top:8px}
+  .task .idx{font-family:"Cascadia Code",Consolas,monospace;font-size:9.5px;color:#55647a;padding-top:2px;letter-spacing:.05em}
+  .task .tbody{min-width:0;flex:1 1 auto}
+  .task .tt{font-size:11.5px;color:#d7e2f2;line-height:1.3}
+  .task .td{font-size:10px;color:#75849a;line-height:1.45;margin-top:2px}
+  .task .st{font-size:9.5px;color:#63718a;white-space:nowrap;padding-top:2px}
+  .task.done{border-color:rgba(69,214,191,.32);background:rgba(69,214,191,.07)}
+  .task.done .idx,.task.done .st{color:#45d6bf}
+  .task.done .tt{color:#d9fff6}
+
+  .info{padding-bottom:2px;flex:0 0 auto}
+  .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:9px 10px 4px}
+  .kv{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.045);border-radius:9px;padding:6px 9px}
+  .kv .k{font-size:8.5px;color:#63718a;letter-spacing:.1em}
+  .kv .v{font-family:"Cascadia Code",Consolas,monospace;font-size:13px;color:#dfe9f8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kv .v.small{font-size:10.5px;font-family:inherit;color:#b7c8de}
+  .chips{display:flex;flex-wrap:wrap;gap:4px;padding:2px 10px 9px;min-height:20px}
+  .chip{
+    font-size:9.5px;padding:2px 7px;border-radius:999px;
+    background:rgba(110,160,255,.09);border:1px solid rgba(110,160,255,.22);
+    color:#a9c0e8;font-family:"Cascadia Code",Consolas,monospace;line-height:1.5;
+  }
+  .chip.p{background:rgba(240,178,90,.08);border-color:rgba(240,178,90,.24);color:#efc98d}
+  .chip.s{background:rgba(160,175,200,.08);border-color:rgba(160,175,200,.22);color:#b6c3d6}
+  .chip.g{background:rgba(69,214,191,.08);border-color:rgba(69,214,191,.24);color:#8fe0d2}
+
+  .logbox{flex:1 1 auto;display:flex;flex-direction:column;min-height:110px}
+  .log-clear{
+    border:0;background:transparent;color:#5f6e86;font-size:10px;font-family:inherit;cursor:pointer;
+    padding:2px 6px;border-radius:6px;transition:.14s;
+  }
+  .log-clear:hover{color:#c9d6ea;background:rgba(255,255,255,.05)}
+  #logList{
+    flex:1 1 auto;overflow-y:auto;padding:8px 10px 10px;display:flex;flex-direction:column;gap:6px;
+    scrollbar-width:thin;
+  }
+  #logList::-webkit-scrollbar{width:6px}
+  #logList::-webkit-scrollbar-thumb{background:rgba(120,160,220,.22);border-radius:4px}
+  .log-item{
+    font-size:10.5px;color:#93a2b8;line-height:1.5;
+    padding-left:8px;border-left:2px solid rgba(110,160,255,.16);
+  }
+  .log-item .t{color:#4f5d73;font-family:"Cascadia Code",Consolas,monospace;font-size:9px;margin-right:5px}
+  .log-item b{color:#9fb4d4;font-weight:500}
+  .log-item .eq{display:block;font-family:"Cascadia Code",Consolas,monospace;font-size:9.5px;color:#69b7a8;margin-top:1px;letter-spacing:.01em}
+  .log-item.hi{color:#dbe6f6;border-left-color:rgba(69,214,191,.55)}
+  .log-item.task{color:#f2d9ac;border-left-color:rgba(240,178,90,.7)}
+  .log-item.sys{color:#7d8ca4}
+
+  /* ---------- 提示 & 说明 ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:34px;transform:translate(-50%,16px);
+    background:rgba(12,22,36,.94);border:1px solid rgba(69,214,191,.4);
+    color:#d9fff6;font-size:12px;padding:9px 18px;border-radius:999px;
+    box-shadow:0 12px 34px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:.22s;z-index:80;
+    white-space:nowrap;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  #help{
+    position:fixed;inset:0;background:rgba(3,6,11,.74);backdrop-filter:blur(8px);
+    display:none;place-items:center;z-index:90;padding:20px;
+  }
+  #help.open{display:grid}
+  .help-card{
+    width:min(520px,92vw);background:#0b1422;border:1px solid var(--line2);
+    border-radius:18px;padding:22px 24px 20px;box-shadow:0 30px 80px rgba(0,0,0,.6);
+  }
+  .help-card h3{margin:0 0 4px;font-size:16px;letter-spacing:.04em}
+  .help-card .sub{font-size:9.5px;color:#5f6f87;letter-spacing:.18em;margin-bottom:14px}
+  .help-card ul{margin:0;padding-left:18px;color:#a6b5ca;font-size:12px;line-height:1.9}
+  .help-card li b{color:#dfe9f8;font-weight:600}
+  .help-card .tip{
+    margin-top:14px;padding:10px 12px;border-radius:10px;
+    background:rgba(69,214,191,.07);border:1px solid rgba(69,214,191,.2);
+    color:#9fd9ce;font-size:11px;line-height:1.6;
+  }
+  .help-close{margin-top:16px;width:100%}
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width: 1240px){
+    main{grid-template-columns:220px minmax(0,1fr) 300px}
+    .beaker-card{width:190px}
+    .b-head{width:168px}
+    .b-meta{width:156px}
+  }
+  @media (max-width: 1000px){
+    body{overflow:auto}
+    #app{height:auto;min-height:100dvh}
+    main{grid-template-columns:1fr;grid-auto-rows:auto;padding:0 10px 18px}
+    #bench{order:1;min-height:430px}
+    #shelf{order:2;max-height:340px}
+    .reagent-list{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+    #side{order:3}
+    header{flex-wrap:wrap;gap:10px;padding:12px 14px 8px}
+    .head-note{display:none}
+    .beakers{overflow-x:auto;justify-content:flex-start;padding-left:10px}
+    .beaker-card{flex:0 0 auto}
+    .bench-foot{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M9.2 3.2h5.6M10.2 3.4v5.4L4.9 18.1c-.7 1.3.2 2.9 1.7 2.9h10.8c1.5 0 2.4-1.6 1.7-2.9L13.8 8.8V3.4" stroke="url(#lg)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M7.8 14.4c1.4-1 2.3.9 3.7 0s2.3.9 3.7 0 2.3.9 3.7 0" stroke="#45d6bf" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>
+          <defs><linearGradient id="lg" x1="4" y1="2" x2="20" y2="22"><stop stop-color="#8fd8ff"/><stop offset="1" stop-color="#45d6bf"/></linearGradient></defs>
+        </svg>
+      </div>
+      <div>
+        <h1>虚拟化学实验室</h1>
+        <p>VIRTUAL CHEMISTRY LAB</p>
+      </div>
+    </div>
+    <div class="head-note"><span class="dot"></span>自由探索 · 现象实时模拟</div>
+    <div class="head-actions">
+      <button id="helpBtn" class="btn ghost" type="button">实验说明</button>
+      <button id="resetBtn" class="btn" type="button">重置实验台</button>
+    </div>
+  </header>
+
+  <main>
+    <aside id="shelf" class="panel">
+      <div class="panel-head">
+        <h2>试剂架</h2>
+        <span class="en">REAGENTS</span>
+      </div>
+      <div class="reagent-list" id="reagentList"></div>
+    </aside>
+
+    <section id="bench">
+      <div class="bench-top">
+        <span class="tag"><i></i>实验台 · WORKBENCH</span>
+        <span class="mode">拖拽加样</span>
+      </div>
+      <div class="beakers" id="beakers"></div>
+      <div class="bench-foot">
+        <span>拖拽试剂到烧杯</span><i></i>
+        <span>点击烧杯查看数据</span><i></i>
+        <span>双击倒掉溶液</span>
+      </div>
+    </section>
+
+    <aside id="side">
+      <section class="side-panel tasks">
+        <div class="panel-head">
+          <h2>实验任务</h2>
+          <span class="en">MISSIONS</span>
+        </div>
+        <div id="taskList"></div>
+      </section>
+
+      <section class="side-panel info">
+        <div class="panel-head">
+          <h2>体系数据</h2>
+          <span class="en" id="infoWho">BEAKER A</span>
+        </div>
+        <div class="info-grid">
+          <div class="kv"><div class="k">体积</div><div class="v" id="iVol">0 mL</div></div>
+          <div class="kv"><div class="k">温度</div><div class="v" id="iTemp">25.0 °C</div></div>
+          <div class="kv"><div class="k">pH</div><div class="v" id="iPh">7.00</div></div>
+          <div class="kv"><div class="k">状态</div><div class="v small" id="iState">空烧杯</div></div>
+        </div>
+        <div class="chips" id="iChips"></div>
+      </section>
+
+      <section class="side-panel logbox">
+        <div class="panel-head">
+          <h2>实验记录</h2>
+          <button class="log-clear" id="logClear" type="button">清空</button>
+        </div>
+        <div id="logList"></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<div id="help">
+  <div class="help-card">
+    <h3>怎么玩</h3>
+    <div class="sub">HOW TO USE</div>
+    <ul>
+      <li><b>加试剂：</b>从左侧试剂架拖一瓶到烧杯；也可以先点试剂、再点烧杯。</li>
+      <li><b>剂量：</b>液体每瓶加入 20 mL，固体每块加入 1 块。</li>
+      <li><b>观察：</b>反应会自动发生，颜色、气泡、沉淀、温度都会实时变化，右侧同步记录现象与方程式。</li>
+      <li><b>重置：</b>烧杯下方可单独「倒掉 / 清洗」，右上角可重置整个实验台。</li>
+      <li><b>任务：</b>右侧 4 个小任务会随你的操作自动判定完成。</li>
+    </ul>
+    <div class="tip">试试：硫酸铜 + 氢氧化钠 → 蓝色沉淀；大理石 + 稀盐酸 → 二氧化碳气泡；铁钉 + 硫酸铜 → 析出红色铜。</div>
+    <button class="btn help-close" id="helpClose" type="button">开始实验</button>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   0. 基础常量与工具
+   ============================================================ */
+const MAX_VOL = 250;
+const EPS = 1e-9;
+const CW = 200, CH = 240;
+const BX = 28, BW = 144, BT = 44, BB = 206, BR = 16;
+const IX = BX + 6, IW = BW - 12, IT = BT + 8, IB = BB - 6;
+
+const $ = id => document.getElementById(id);
+
+const ION_META = {
+  'H+':  {label:'H⁺'},
+  'OH-': {label:'OH⁻'},
+  'Na+': {label:'Na⁺'},
+  'Cl-': {label:'Cl⁻'},
+  'Cu2+':{label:'Cu²⁺', tint:[26,132,196], k:1.00},
+  'Fe2+':{label:'Fe²⁺', tint:[118,170,122], k:0.60},
+  'Fe3+':{label:'Fe³⁺', tint:[198,152,52], k:0.85},
+  'Zn2+':{label:'Zn²⁺'},
+  'Mg2+':{label:'Mg²⁺'},
+  'Ca2+':{label:'Ca²⁺'},
+  'Ba2+':{label:'Ba²⁺'},
+  'Ag+': {label:'Ag⁺'},
+  'CO3': {label:'CO₃²⁻'},
+  'HCO3':{label:'HCO₃⁻'},
+  'SO4': {label:'SO₄²⁻'},
+  'NO3': {label:'NO₃⁻'}
+};
+
+const PRECIP_META = {
+  'Cu(OH)2':{label:'Cu(OH)₂', color:[38,140,205], name:'蓝色沉淀'},
+  'Fe(OH)3':{label:'Fe(OH)₃', color:[150,74,38], name:'红褐色沉淀'},
+  'Fe(OH)2':{label:'Fe(OH)₂', color:[196,212,192], name:'白色沉淀'},
+  'Mg(OH)2':{label:'Mg(OH)₂', color:[235,240,245], name:'白色沉淀'},
+  'AgCl':   {label:'AgCl', color:[242,244,246], name:'白色沉淀'},
+  'BaSO4':  {label:'BaSO₄', color:[242,244,246], name:'白色沉淀'},
+  'CaCO3':  {label:'CaCO₃', color:[238,240,242], name:'白色沉淀'},
+  'CuCO3':  {label:'CuCO₃', color:[70,150,150], name:'蓝绿色沉淀'},
+  'Ag2O':   {label:'Ag₂O', color:[92,74,60], name:'棕黑色沉淀'},
+  'Cu':     {label:'Cu', color:[190,86,55], name:'红色固体'}
+};
+
+const SOLID_META = {
+  'Fe': {label:'Fe 铁钉'},
+  'Zn': {label:'Zn 锌粒'},
+  'Mg': {label:'Mg 镁条'},
+  'Cu': {label:'Cu 铜片'},
+  'CaCO3':{label:'CaCO₃ 大理石'}
+};
+
+const TYPE_COLOR = {
+  '酸':'#ff8f8f', '碱':'#76b7ff', '盐':'#45d6bf',
+  '金属':'#b9c4d2', '指示剂':'#b98cf0', '水':'#9fd8ff', '固体':'#d9c28a'
+};
+
+const REAGENTS = [
+  {id:'hcl',    name:'稀盐酸',    formula:'HCl',     type:'酸',    kind:'liquid', color:'#dcefff', dose:20, add:{'H+':0.02,'Cl-':0.02}},
+  {id:'h2so4',  name:'稀硫酸',    formula:'H₂SO₄',   type:'酸',    kind:'liquid', color:'#e8f4ff', dose:20, add:{'H+':0.04,'SO4':0.02}},
+  {id:'naoh',   name:'氢氧化钠',  formula:'NaOH',    type:'碱',    kind:'liquid', color:'#e6fbff', dose:20, add:{'Na+':0.02,'OH-':0.02}},
+  {id:'caoh2',  name:'石灰水',    formula:'Ca(OH)₂', type:'碱',    kind:'liquid', color:'#eefcff', dose:20, add:{'Ca2+':0.002,'OH-':0.004}},
+  {id:'cuso4',  name:'硫酸铜溶液',formula:'CuSO₄',   type:'盐',    kind:'liquid', color:'#1f8fd0', dose:20, add:{'Cu2+':0.02,'SO4':0.02}},
+  {id:'fecl3',  name:'氯化铁溶液',formula:'FeCl₃',   type:'盐',    kind:'liquid', color:'#c79534', dose:20, add:{'Fe3+':0.02,'Cl-':0.06}},
+  {id:'feso4',  name:'硫酸亚铁',  formula:'FeSO₄',   type:'盐',    kind:'liquid', color:'#9dc79a', dose:20, add:{'Fe2+':0.02,'SO4':0.02}},
+  {id:'na2co3', name:'碳酸钠溶液',formula:'Na₂CO₃',  type:'盐',    kind:'liquid', color:'#eaf7ff', dose:20, add:{'Na+':0.02,'CO3':0.01}},
+  {id:'agno3',  name:'硝酸银溶液',formula:'AgNO₃',   type:'盐',    kind:'liquid', color:'#f2f6ff', dose:20, add:{'Ag+':0.02,'NO3':0.02}},
+  {id:'bacl2',  name:'氯化钡溶液',formula:'BaCl₂',   type:'盐',    kind:'liquid', color:'#f2f8ff', dose:20, add:{'Ba2+':0.02,'Cl-':0.04}},
+  {id:'na2so4', name:'硫酸钠溶液',formula:'Na₂SO₄',  type:'盐',    kind:'liquid', color:'#f2f8ff', dose:20, add:{'Na+':0.04,'SO4':0.02}},
+  {id:'litmus', name:'紫色石蕊',  formula:'指示剂',   type:'指示剂',kind:'liquid', color:'#8a5ab5', dose:2,  add:{'litmus':1}},
+  {id:'phenol', name:'无色酚酞',  formula:'指示剂',   type:'指示剂',kind:'liquid', color:'#f4f4f4', dose:2,  add:{'phenol':1}},
+  {id:'h2o',    name:'蒸馏水',    formula:'H₂O',     type:'水',    kind:'liquid', color:'#bfe3f2', dose:20, add:{}},
+  {id:'fe',     name:'铁钉',      formula:'Fe',      type:'金属',  kind:'solid',  color:'#8b95a3', add:{'Fe':0.012}},
+  {id:'zn',     name:'锌粒',      formula:'Zn',      type:'金属',  kind:'solid',  color:'#a9b4bf', add:{'Zn':0.012}},
+  {id:'mg',     name:'镁条',      formula:'Mg',      type:'金属',  kind:'solid',  color:'#c9d2da', add:{'Mg':0.010}},
+  {id:'cu',     name:'铜片',      formula:'Cu',      type:'金属',  kind:'solid',  color:'#b96a3f', add:{'Cu':0.012}},
+  {id:'caco3',  name:'大理石',    formula:'CaCO₃',   type:'固体',  kind:'solid',  color:'#d9dde2', add:{'CaCO3':0.012}}
+];
+
+const EVENT_META = {
+  neutral:  {text:'发生中和反应，溶液温度升高', eq:'H⁺ + OH⁻ → H₂O'},
+  co2:      {text:'产生大量无色气泡（CO₂）', eq:'CO₃²⁻ + 2H⁺ → H₂O + CO₂↑'},
+  h2:       {text:'产生无色气泡（H₂）', eq:'M + 2H⁺ → M²⁺ + H₂↑'},
+  absorb:   {text:'CO₂ 被碱液吸收', eq:'CO₂ + 2OH⁻ → CO₃²⁻ + H₂O'},
+  'Cu(OH)2':{text:'出现蓝色絮状沉淀', eq:'Cu²⁺ + 2OH⁻ → Cu(OH)₂↓'},
+  'Fe(OH)3':{text:'出现红褐色沉淀', eq:'Fe³⁺ + 3OH⁻ → Fe(OH)₃↓'},
+  'Fe(OH)2':{text:'出现白色沉淀，迅速变灰绿', eq:'Fe²⁺ + 2OH⁻ → Fe(OH)₂↓'},
+  'Mg(OH)2':{text:'出现白色沉淀', eq:'Mg²⁺ + 2OH⁻ → Mg(OH)₂↓'},
+  'AgCl':   {text:'出现白色沉淀，不溶于稀硝酸', eq:'Ag⁺ + Cl⁻ → AgCl↓'},
+  'BaSO4':  {text:'出现白色沉淀', eq:'Ba²⁺ + SO₄²⁻ → BaSO₄↓'},
+  'CaCO3':  {text:'溶液变浑浊，出现白色沉淀', eq:'Ca²⁺ + CO₃²⁻ → CaCO₃↓'},
+  'CuCO3':  {text:'出现蓝绿色沉淀', eq:'Cu²⁺ + CO₃²⁻ → CuCO₃↓'},
+  'Ag2O':   {text:'出现棕黑色沉淀', eq:'2Ag⁺ + 2OH⁻ → Ag₂O↓ + H₂O'},
+  'Cu':     {text:'金属表面析出红色物质', eq:'Fe + Cu²⁺ → Fe²⁺ + Cu'}
+};
+
+const EVENT_ORDER = ['neutral','co2','h2','absorb','Cu(OH)2','Fe(OH)3','Fe(OH)2','Mg(OH)2','AgCl','BaSO4','CaCO3','CuCO3','Ag2O','Cu'];
+
+const TASKS = [
+  {id:'neutral', no:'01', title:'中和反应', desc:'让任一烧杯的溶液接近中性（pH 6.5–7.5）',
+   test:()=>state.beakers.some(b=>b.vol>=40 && b.history.has('neutral') && pHof(b)>=6.5 && pHof(b)<=7.5)},
+  {id:'co2', no:'02', title:'制取二氧化碳', desc:'用酸与碳酸盐反应，看到 CO₂ 气泡',
+   test:()=>state.history.has('co2')},
+  {id:'cuoh2', no:'03', title:'生成蓝色沉淀', desc:'硫酸铜溶液与碱反应，得到 Cu(OH)₂',
+   test:()=>state.beakers.some(b=>(b.precip['Cu(OH)2']||0)>0.003)},
+  {id:'agcl', no:'04', title:'生成白色沉淀', desc:'硝酸银遇 Cl⁻，生成白色 AgCl',
+   test:()=>state.beakers.some(b=>(b.precip['AgCl']||0)>0.003)}
+];
+
+/* ============================================================
+   1. 状态
+   ============================================================ */
+function makeBeaker(i){
+  return {
+    id:i, name:['A','B','C'][i],
+    vol:0, aq:{}, solids:{}, precip:{}, gas:{},
+    ind:{litmus:0, phenol:0},
+    temp:25, heatKJ:0, fizz:0, spawnAcc:0, amp:0,
+    bubbles:[], splashes:[], solidPos:{}, surfY:IB,
+    history:new Set(),
+    vis:{color:[200,228,238], alpha:0, targetColor:[200,228,238], targetAlpha:0},
+    dpr:1, ctx:null, canvas:null
+  };
+}
+
+const state = {
+  beakers:[makeBeaker(0), makeBeaker(1), makeBeaker(2)],
+  selected:0, active:null,
+  history:new Set(),
+  tasks:{neutral:false, co2:false, cuoh2:false, agcl:false},
+  log:[]
+};
+
+/* ============================================================
+   2. 化学计算
+   ============================================================ */
+function getM(map,k){ return map[k] || 0; }
+function decM(map,k,a){ const v=(map[k]||0)-a; if(v<=EPS) delete map[k]; else map[k]=v; }
+function incM(map,k,a){ if(a>EPS) map[k]=(map[k]||0)+a; }
+function sumObj(o){ let s=0; for(const k in o) s+=o[k]; return s; }
+
+function pHof(b){
+  if(b.vol<=0) return 7;
+  const V=b.vol/1000;
+  const h=(b.aq['H+']||0)/V;
+  const oh=(b.aq['OH-']||0)/V;
+  let pH;
+  if(h>1e-7) pH=-Math.log10(Math.max(1e-12,h));
+  else if(oh>1e-7) pH=14+Math.log10(Math.max(1e-12,oh));
+  else pH=7;
+  return Math.min(14, Math.max(0, pH));
+}
+
+function addGas(b, gas, mol, ev){
+  if(mol<=EPS) return;
+  b.gas[gas]=(b.gas[gas]||0)+mol;
+  b.fizz=Math.min(18, b.fizz+mol*420);
+  ev.add(gas==='CO2' ? 'co2' : 'h2');
+}
+
+function react(b, ev){
+  if(b.vol<=0) return;
+  let guard=0;
+  while(guard++ < 80){
+    const H=getM(b.aq,'H+');
+    const OH=getM(b.aq,'OH-');
+
+    if(H>EPS && OH>EPS){
+      const a=Math.min(H,OH);
+      decM(b.aq,'H+',a); decM(b.aq,'OH-',a);
+      b.heatKJ += a*57.3;
+      ev.add('neutral');
+      continue;
+    }
+
+    const CO3=getM(b.aq,'CO3');
+    if(H>EPS && CO3>EPS){
+      const a=Math.min(H,CO3);
+      decM(b.aq,'H+',a); decM(b.aq,'CO3',a); incM(b.aq,'HCO3',a);
+      continue;
+    }
+
+    const HCO3=getM(b.aq,'HCO3');
+    if(H>EPS && HCO3>EPS){
+      const a=Math.min(H,HCO3);
+      decM(b.aq,'H+',a); decM(b.aq,'HCO3',a); incM(b.aq,'CO2',a);
+      continue;
+    }
+
+    const CO2=getM(b.aq,'CO2');
+    if(CO2>EPS && OH>EPS){
+      const a=Math.min(CO2, OH/2);
+      decM(b.aq,'CO2',a); decM(b.aq,'OH-',a*2); incM(b.aq,'CO3',a);
+      ev.add('absorb');
+      continue;
+    }
+    if(CO2>EPS){
+      const a=CO2; delete b.aq['CO2'];
+      addGas(b,'CO2',a,ev);
+      continue;
+    }
+
+    const lime=getM(b.solids,'CaCO3');
+    if(H>EPS && lime>EPS){
+      const a=Math.min(H/2, lime);
+      decM(b.aq,'H+',a*2); decM(b.solids,'CaCO3',a);
+      incM(b.aq,'Ca2+',a); incM(b.aq,'CO2',a);
+      continue;
+    }
+
+    let fired=false;
+    const metals=[['Mg','Mg2+'],['Zn','Zn2+'],['Fe','Fe2+']];
+    for(let i=0;i<metals.length;i++){
+      const m=metals[i][0], ion=metals[i][1], mm=getM(b.solids,m);
+      if(H>EPS && mm>EPS){
+        const a=Math.min(H/2, mm);
+        decM(b.aq,'H+',a*2); decM(b.solids,m,a); incM(b.aq,ion,a);
+        addGas(b,'H2',a,ev);
+        fired=true; break;
+      }
+    }
+    if(fired) continue;
+
+    const Cu=getM(b.aq,'Cu2+');
+    if(Cu>EPS && getM(b.solids,'Fe')>EPS){
+      const a=Math.min(Cu, getM(b.solids,'Fe'));
+      decM(b.aq,'Cu2+',a); decM(b.solids,'Fe',a); incM(b.aq,'Fe2+',a); incM(b.precip,'Cu',a);
+      ev.add('Cu'); continue;
+    }
+    if(Cu>EPS && getM(b.solids,'Zn')>EPS){
+      const a=Math.min(Cu, getM(b.solids,'Zn'));
+      decM(b.aq,'Cu2+',a); decM(b.solids,'Zn',a); incM(b.aq,'Zn2+',a); incM(b.precip,'Cu',a);
+      ev.add('Cu'); continue;
+    }
+
+    const Ag=getM(b.aq,'Ag+');
+    const Cl=getM(b.aq,'Cl-');
+    if(Ag>EPS && Cl>EPS){
+      const a=Math.min(Ag,Cl);
+      decM(b.aq,'Ag+',a); decM(b.aq,'Cl-',a); incM(b.precip,'AgCl',a);
+      ev.add('AgCl'); continue;
+    }
+
+    const Ba=getM(b.aq,'Ba2+');
+    const SO4=getM(b.aq,'SO4');
+    if(Ba>EPS && SO4>EPS){
+      const a=Math.min(Ba,SO4);
+      decM(b.aq,'Ba2+',a); decM(b.aq,'SO4',a); incM(b.precip,'BaSO4',a);
+      ev.add('BaSO4'); continue;
+    }
+
+    let hyd=false;
+    const hyds=[['Fe3+','Fe(OH)3',3],['Cu2+','Cu(OH)2',2],['Fe2+','Fe(OH)2',2],['Mg2+','Mg(OH)2',2]];
+    for(let i=0;i<hyds.length;i++){
+      const ion=hyds[i][0], pre=hyds[i][1], n=hyds[i][2];
+      const c=getM(b.aq,ion), oh=getM(b.aq,'OH-');
+      if(c>EPS && oh>EPS){
+        const a=Math.min(c, oh/n);
+        decM(b.aq,ion,a); decM(b.aq,'OH-',a*n); incM(b.precip,pre,a);
+        ev.add(pre); hyd=true; break;
+      }
+    }
+    if(hyd) continue;
+
+    if(Ag>EPS && OH>EPS){
+      const a=Math.min(Ag/2, OH/2);
+      if(a>EPS){
+        decM(b.aq,'Ag+',a*2); decM(b.aq,'OH-',a*2); incM(b.precip,'Ag2O',a);
+        ev.add('Ag2O'); continue;
+      }
+    }
+
+    const Fe3=getM(b.aq,'Fe3+');
+    const CO3b=getM(b.aq,'CO3');
+    if(Fe3>EPS && CO3b>EPS){
+      const a=Math.min(Fe3, CO3b*2/3);
+      decM(b.aq,'Fe3+',a); decM(b.aq,'CO3',a*1.5);
+      incM(b.precip,'Fe(OH)3',a); incM(b.aq,'CO2',a*1.5);
+      ev.add('Fe(OH)3'); continue;
+    }
+
+    const Ca=getM(b.aq,'Ca2+');
+    if(Ca>EPS && CO3b>EPS){
+      const a=Math.min(Ca,CO3b);
+      decM(b.aq,'Ca2+',a); decM(b.aq,'CO3',a); incM(b.precip,'CaCO3',a);
+      ev.add('CaCO3'); continue;
+    }
+
+    const Cu2=getM(b.aq,'Cu2+');
+    if(Cu2>EPS && CO3b>EPS){
+      const a=Math.min(Cu2,CO3b);
+      decM(b.aq,'Cu2+',a); decM(b.aq,'CO3',a); incM(b.precip,'CuCO3',a);
+      ev.add('CuCO3'); continue;
+    }
+
+    break;
+  }
+}
+
+/* ============================================================
+   3. 外观
+   ============================================================ */
+function updateAppearance(b){
+  if(b.vol<=0){
+    b.vis.targetColor=[200,228,238];
+    b.vis.targetAlpha=0;
+    return;
+  }
+  const V=b.vol/1000;
+  let r=198*0.5, g=226*0.5, bl=238*0.5, w=0.5;
+  let ionic=0;
+
+  for(const k in b.aq){
+    const meta=ION_META[k];
+    if(!meta || !meta.tint) continue;
+    const conc=(b.aq[k]||0)/V;
+    const wt=Math.min(1.7, conc*2.4)*meta.k*1.55;
+    if(wt<=0.001) continue;
+    r+=meta.tint[0]*wt; g+=meta.tint[1]*wt; bl+=meta.tint[2]*wt; w+=wt;
+    ionic+=wt;
+  }
+
+  const ph=pHof(b);
+  let indW=0;
+  if(b.ind.litmus>0){
+    const c = ph<5 ? [206,66,66] : (ph>8 ? [58,96,214] : [132,88,178]);
+    const wt=2.5;
+    r+=c[0]*wt; g+=c[1]*wt; bl+=c[2]*wt; w+=wt; indW=2.5;
+  }
+  if(b.ind.phenol>0 && ph>8.2){
+    const t=Math.min(1,(ph-8.2)/1.5);
+    const wt=2.3*t;
+    r+=236*wt; g+=84*wt; bl+=150*wt; w+=wt; indW=Math.max(indW,wt);
+  }
+
+  let cloudW=0;
+  let cloudTot=0;
+  for(const k in b.precip){
+    if(k==='Cu') continue;
+    cloudTot+=b.precip[k];
+  }
+  if(cloudTot>1e-6){
+    const pc=avgPrecipColor(b.precip);
+    cloudW=Math.min(1.5, cloudTot*110);
+    r+=pc[0]*cloudW; g+=pc[1]*cloudW; bl+=pc[2]*cloudW; w+=cloudW;
+  }
+
+  const color=[r/w, g/w, bl/w];
+  let alpha=0.20 + Math.min(0.60, ionic*0.15 + indW*0.11);
+  if(cloudTot>1e-6) alpha=Math.min(0.90, alpha+0.10+Math.min(0.24, cloudTot*18));
+
+  b.vis.targetColor=color;
+  b.vis.targetAlpha=alpha;
+}
+
+function describeBeaker(b){
+  if(b.vol<=0) return '空烧杯';
+  const ph=pHof(b);
+  let s='无色溶液';
+  if((b.aq['Cu2+']||0)>0.002) s='蓝色溶液';
+  else if((b.aq['Fe3+']||0)>0.002) s='黄色溶液';
+  else if((b.aq['Fe2+']||0)>0.002) s='浅绿色溶液';
+  if(b.ind.litmus>0) s += ' · 石蕊'+(ph<5?'红':(ph>8?'蓝':'紫'));
+  if(b.ind.phenol>0 && ph>8.2) s += ' · 酚酞红';
+  if(sumObj(b.precip)>0.001) s += ' · 有沉淀';
+  return s;
+}
+
+/* ============================================================
+   4. 绘图
+   ============================================================ */
+function rgba(c,a){
+  return 'rgba('+Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2])+','+(Math.max(0,Math.min(1,a))).toFixed(3)+')';
+}
+function lightC(c,d){ return [Math.min(255,c[0]+d),Math.min(255,c[1]+d),Math.min(255,c[2]+d)]; }
+function darkC(c,d){ return [Math.max(0,c[0]-d),Math.max(0,c[1]-d),Math.max(0,c[2]-d)]; }
+
+function rrect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+function avgPrecipColor(precip){
+  let r=0,g=0,b=0,w=0;
+  for(const k in precip){
+    const meta=PRECIP_META[k];
+    if(!meta) continue;
+    const q=precip[k];
+    r+=meta.color[0]*q; g+=meta.color[1]*q; b+=meta.color[2]*q; w+=q;
+  }
+  if(w<=0) return [225,230,236];
+  return [r/w,g/w,b/w];
+}
+
+function bodyPath(ctx){
+  ctx.beginPath();
+  ctx.moveTo(BX, BT+11);
+  ctx.quadraticCurveTo(BX, BT, BX+11, BT);
+  ctx.lineTo(BX+BW-11, BT);
+  ctx.quadraticCurveTo(BX+BW, BT, BX+BW, BT+11);
+  ctx.lineTo(BX+BW, BB-BR);
+  ctx.quadraticCurveTo(BX+BW, BB, BX+BW-BR, BB);
+  ctx.lineTo(BX+BR, BB);
+  ctx.quadraticCurveTo(BX, BB, BX, BB-BR);
+  ctx.closePath();
+}
+
+function drawSolids(ctx, b, now){
+  for(const key in b.solids){
+    const mol=b.solids[key];
+    if(mol<=EPS) continue;
+    const pos=b.solidPos[key] || {x:0.5, rot:0};
+    const cx=IX + IW*pos.x;
+    const by=IB-4;
+    const f=Math.min(1, mol/0.012);
+
+    if(key==='Fe'){
+      ctx.save();
+      ctx.translate(cx, by);
+      ctx.rotate(pos.rot*0.55);
+      const hh=17+11*f, ww=5.2+1.6*f;
+      const g=ctx.createLinearGradient(-ww,0,ww,0);
+      g.addColorStop(0,'#5d6672'); g.addColorStop(.42,'#d3dbe5'); g.addColorStop(1,'#59636f');
+      ctx.fillStyle=g;
+      ctx.fillRect(-ww/2, -hh, ww, hh);
+      ctx.beginPath();
+      ctx.ellipse(0,-hh, ww*1.15, 2.5, 0, 0, Math.PI*2);
+      ctx.fill();
+      if((b.precip['Cu']||0)>0.001){
+        ctx.fillStyle='rgba(196,92,58,.95)';
+        for(let i=0;i<7;i++){
+          const yy=-6-i*2.2;
+          ctx.beginPath();
+          ctx.arc((i%2?1:-1)*1.4, yy, 1.1, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    } else if(key==='Zn'){
+      for(let i=0;i<4;i++){
+        const ang=i*1.9+pos.rot*2;
+        const dx=Math.cos(ang)*5.5, dy=Math.sin(ang)*2.2;
+        const rr=2.2+2*f;
+        const g=ctx.createRadialGradient(cx+dx-rr*0.35, by+dy-rr*0.4, 0.4, cx+dx, by+dy, rr);
+        g.addColorStop(0,'#eef4fb'); g.addColorStop(1,'#77828f');
+        ctx.fillStyle=g;
+        ctx.beginPath(); ctx.arc(cx+dx, by+dy, rr, 0, Math.PI*2); ctx.fill();
+      }
+    } else if(key==='Mg'){
+      ctx.beginPath();
+      for(let i=0;i<=6;i++){
+        const xx=cx-14+i*4.8;
+        const yy=by-2-((i%2)?5:0);
+        if(i===0) ctx.moveTo(xx,yy); else ctx.lineTo(xx,yy);
+      }
+      ctx.strokeStyle='#d7dfe8';
+      ctx.lineWidth=Math.max(1.6, 3*f);
+      ctx.lineCap='round';
+      ctx.stroke();
+    } else if(key==='Cu'){
+      const g=ctx.createLinearGradient(cx-9,0,cx+9,0);
+      g.addColorStop(0,'#8e4a2c'); g.addColorStop(.4,'#d98c5c'); g.addColorStop(1,'#7f4227');
+      ctx.fillStyle=g;
+      rrect(ctx, cx-9, by-7-4*f, 18, 7+4*f, 2);
+      ctx.fill();
+    } else if(key==='CaCO3'){
+      for(let i=0;i<3;i++){
+        const ox=[-8,6,0][i], oy=[0,-2,2][i];
+        const s=4.5+2.5*f;
+        ctx.beginPath();
+        ctx.moveTo(cx+ox-s, by+oy);
+        ctx.lineTo(cx+ox-s*0.3, by+oy-s*1.1);
+        ctx.lineTo(cx+ox+s*0.8, by+oy-s*0.6);
+        ctx.lineTo(cx+ox+s, by+oy);
+        ctx.closePath();
+        const g=ctx.createLinearGradient(cx+ox-s,by-s,cx+ox+s,by);
+        g.addColorStop(0,'#f2f5f8'); g.addColorStop(1,'#aeb7c1');
+        ctx.fillStyle=g; ctx.fill();
+      }
+    }
+  }
+}
+
+function drawBeaker(b, now){
+  const ctx=b.ctx;
+  if(!ctx) return;
+  ctx.setTransform(b.dpr,0,0,b.dpr,0,0);
+  ctx.clearRect(0,0,CW,CH);
+
+  const cx=BX+BW/2;
+  const sg=ctx.createRadialGradient(cx,BB+5,2,cx,BB+5,BW*0.52);
+  sg.addColorStop(0,'rgba(0,0,0,.42)');
+  sg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=sg;
+  ctx.beginPath(); ctx.ellipse(cx,BB+5,BW*0.50,8,0,0,Math.PI*2); ctx.fill();
+
+  bodyPath(ctx);
+  const gg=ctx.createLinearGradient(BX,0,BX+BW,0);
+  gg.addColorStop(0,'rgba(165,205,250,.10)');
+  gg.addColorStop(.45,'rgba(165,205,250,.03)');
+  gg.addColorStop(1,'rgba(165,205,250,.09)');
+  ctx.fillStyle=gg; ctx.fill();
+  ctx.strokeStyle='rgba(170,208,255,.34)'; ctx.lineWidth=1.2; ctx.stroke();
+
+  const surf=b.surfY || IB;
+  const hasContent=b.vol>0;
+
+  if(hasContent){
+    ctx.save();
+    bodyPath(ctx); ctx.clip();
+
+    const c=b.vis.color;
+    const a=b.vis.alpha;
+    const lg=ctx.createLinearGradient(0,surf,0,IB);
+    lg.addColorStop(0, rgba(lightC(c,26), Math.min(.96,a*.86)));
+    lg.addColorStop(1, rgba(darkC(c,14), Math.min(.98,a)));
+    const amp=0.7+b.amp*2.1;
+
+    ctx.beginPath();
+    ctx.moveTo(IX-4, surf);
+    for(let x=IX-4; x<=IX+IW+4; x+=3){
+      const yy=surf + Math.sin(x*0.052+now*0.0021)*amp + Math.sin(x*0.117-now*0.0014)*amp*0.55;
+      ctx.lineTo(x,yy);
+    }
+    ctx.lineTo(IX+IW+4, IB+10);
+    ctx.lineTo(IX-4, IB+10);
+    ctx.closePath();
+    ctx.fillStyle=lg; ctx.fill();
+
+    ctx.beginPath();
+    ctx.ellipse(IX+IW/2, surf, IW/2+2, 3.4, 0, 0, Math.PI*2);
+    ctx.fillStyle=rgba(lightC(c,46), Math.min(.9, a+0.2)); ctx.fill();
+
+    const pTot=sumObj(b.precip);
+    if(pTot>1e-6){
+      const hgt=Math.min(30, Math.max(6,(IB-surf)*0.74), 5+pTot*1350);
+      const pc=avgPrecipColor(b.precip);
+      const pg=ctx.createLinearGradient(0,IB-hgt,0,IB+4);
+      pg.addColorStop(0, rgba(lightC(pc,22), .93));
+      pg.addColorStop(1, rgba(darkC(pc,14), .98));
+      ctx.beginPath();
+      ctx.moveTo(IX-3, IB+6);
+      ctx.bezierCurveTo(IX+IW*0.15, IB-hgt*0.10, IX+IW*0.26, IB-hgt, IX+IW*0.5, IB-hgt);
+      ctx.bezierCurveTo(IX+IW*0.74, IB-hgt, IX+IW*0.85, IB-hgt*0.10, IX+IW+3, IB+6);
+      ctx.closePath();
+      ctx.fillStyle=pg; ctx.fill();
+
+      for(let i=0;i<24;i++){
+        const rx=IX + ((Math.sin(i*127.1)*0.5+0.5))*IW;
+        const ry=IB - ((Math.sin(i*311.7)*0.5+0.5))*hgt*0.92;
+        ctx.beginPath();
+        ctx.arc(rx,ry,0.65+(i%3)*0.32,0,Math.PI*2);
+        ctx.fillStyle=rgba(lightC(pc,34), .32); ctx.fill();
+      }
+    }
+
+    drawSolids(ctx, b, now);
+
+    for(let i=0;i<b.bubbles.length;i++){
+      const bu=b.bubbles[i];
+      const xx=bu.x + Math.sin(now*0.0038+bu.ph)*2.1;
+      ctx.beginPath();
+      ctx.arc(xx, bu.y, bu.r, 0, Math.PI*2);
+      ctx.fillStyle='rgba(255,255,255,.17)';
+      ctx.strokeStyle='rgba(255,255,255,.70)';
+      ctx.lineWidth=1.0;
+      ctx.fill(); ctx.stroke();
+    }
+
+    if(b.fizz>0.25){
+      ctx.globalAlpha=Math.min(.55, .12+b.fizz*.06);
+      ctx.fillStyle='rgba(255,255,255,.55)';
+      for(let k=0;k<11;k++){
+        const fx=IX+8+((k*37)%Math.max(10,Math.floor(IW-16))) + Math.sin(now*0.003+k*1.7)*2;
+        const fy=surf+1.2+Math.cos(now*0.005+k*2.1)*1.8;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.3+(k%3)*0.6, 0, Math.PI*2);
+        ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
+
+    for(let i=0;i<b.splashes.length;i++){
+      const s=b.splashes[i];
+      ctx.globalAlpha=Math.max(0,Math.min(1,s.life*2));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle=rgba(s.c,.85);
+      ctx.fill();
+      ctx.globalAlpha=1;
+    }
+
+    ctx.restore();
+  } else {
+    if(Object.keys(b.solids).length===0){
+      ctx.save();
+      bodyPath(ctx); ctx.clip();
+      ctx.fillStyle='rgba(170,205,255,.14)';
+      ctx.font='10px "Segoe UI","PingFang SC",sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText('空烧杯', IX+IW/2, IB-16);
+      ctx.restore();
+    } else {
+      ctx.save();
+      bodyPath(ctx); ctx.clip();
+      drawSolids(ctx, b, now);
+      ctx.restore();
+    }
+  }
+
+  ctx.beginPath();
+  ctx.ellipse(cx, BT+2, BW/2-2, 7.2, 0, 0, Math.PI*2);
+  ctx.fillStyle='rgba(9,15,25,.86)'; ctx.fill();
+  ctx.strokeStyle='rgba(185,220,255,.42)'; ctx.lineWidth=1.3; ctx.stroke();
+
+  ctx.save();
+  const hl=ctx.createLinearGradient(BX+6,0,BX+15,0);
+  hl.addColorStop(0,'rgba(255,255,255,.30)');
+  hl.addColorStop(1,'rgba(255,255,255,0)');
+  rrect(ctx, BX+6, BT+18, 7, 112, 3.5);
+  ctx.fillStyle=hl; ctx.fill();
+
+  const hl2=ctx.createLinearGradient(BX+BW-15,0,BX+BW-8,0);
+  hl2.addColorStop(0,'rgba(255,255,255,0)');
+  hl2.addColorStop(1,'rgba(255,255,255,.16)');
+  rrect(ctx, BX+BW-14, BT+24, 6, 96, 3);
+  ctx.fillStyle=hl2; ctx.fill();
+  ctx.restore();
+
+  ctx.save();
+  ctx.font='7px "Cascadia Code",Consolas,monospace';
+  ctx.textAlign='right';
+  for(let v=50; v<=250; v+=50){
+    const y=IB-(IB-IT)*(v/MAX_VOL);
+    ctx.strokeStyle='rgba(205,230,255,.20)';
+    ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(BX+BW-16,y); ctx.lineTo(BX+BW-5,y); ctx.stroke();
+    ctx.fillStyle='rgba(205,230,255,.26)';
+    ctx.fillText(String(v), BX+BW-19, y+2.5);
+  }
+  ctx.restore();
+}
+
+/* ============================================================
+   5. 动画步进
+   ============================================================ */
+function stepBeaker(b, now, dt){
+  const frac=Math.min(1, b.vol/MAX_VOL);
+  const surf=IB-(IB-IT)*frac;
+  b.surfY=surf;
+
+  const k=1-Math.exp(-dt*5.5);
+  b.vis.color[0]+=(b.vis.targetColor[0]-b.vis.color[0])*k;
+  b.vis.color[1]+=(b.vis.targetColor[1]-b.vis.color[1])*k;
+  b.vis.color[2]+=(b.vis.targetColor[2]-b.vis.color[2])*k;
+  b.vis.alpha+=(b.vis.targetAlpha-b.vis.alpha)*k;
+
+  if(b.fizz>0.04 && b.vol>0){
+    b.spawnAcc += b.fizz*dt*6.8;
+    while(b.spawnAcc>=1 && b.bubbles.length<140){
+      b.spawnAcc-=1;
+      b.bubbles.push({
+        x: IX+7+Math.random()*(IW-14),
+        y: IB-3-Math.random()*Math.min(10, Math.max(2,(IB-surf)*0.55)),
+        r: 1.4+Math.random()*2.5,
+        v: 24+Math.random()*44,
+        ph: Math.random()*6.283
+      });
+    }
+  } else {
+    b.spawnAcc=0;
+  }
+
+  for(let i=b.bubbles.length-1;i>=0;i--){
+    const bu=b.bubbles[i];
+    bu.y-=bu.v*dt;
+    bu.x+=Math.sin(now*0.004+bu.ph)*0.22;
+    if(bu.y<surf+1){
+      b.amp=Math.min(2, b.amp+0.05);
+      if(b.fizz>0.12){
+        bu.y=IB-3-Math.random()*Math.min(9, Math.max(2,(IB-surf)*0.5));
+        bu.x=IX+7+Math.random()*(IW-14);
+        bu.r=1.4+Math.random()*2.5;
+        bu.v=24+Math.random()*44;
+      } else {
+        b.bubbles.splice(i,1);
+      }
+    }
+  }
+
+  for(let i=b.splashes.length-1;i>=0;i--){
+    const s=b.splashes[i];
+    s.vy+=260*dt;
+    s.x+=s.vx*dt;
+    s.y+=s.vy*dt;
+    s.life-=dt;
+    if(s.life<=0) b.splashes.splice(i,1);
+  }
+
+  b.fizz=Math.max(0, b.fizz-dt*0.85);
+  b.amp*=Math.exp(-dt*2.6);
+
+  drawBeaker(b, now);
+}
+
+let lastTs=0;
+function frame(ts){
+  if(!lastTs) lastTs=ts;
+  const dt=Math.min(0.05, (ts-lastTs)/1000);
+  lastTs=ts;
+  for(let i=0;i<state.beakers.length;i++) stepBeaker(state.beakers[i], ts, dt);
+  requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   6. 加样与记录
+   ============================================================ */
+function nowTime(){
+  return new Date().toLocaleTimeString('zh-CN',{hour12:false});
+}
+
+function log(b, text, eq, cls){
+  state.log.push({time:nowTime(), who:b?b.name:null, text:text, eq:eq||'', cls:cls||''});
+  if(state.log.length>120) state.log.splice(0, state.log.length-120);
+  renderLog();
+}
+
+function renderLog(){
+  const list=$('logList');
+  if(!list) return;
+  list.innerHTML='';
+  const start=Math.max(0, state.log.length-80);
+  for(let i=start;i<state.log.length;i++){
+    const item=state.log[i];
+    const div=document.createElement('div');
+    div.className='log-item'+(item.cls?' '+item.cls:'');
+    let html='<span class="t">'+item.time+'</span>';
+    if(item.who) html+='<b>'+item.who+'</b> ';
+    html+=item.text;
+    if(item.eq) html+='<span class="eq">'+item.eq+'</span>';
+    div.innerHTML=html;
+    list.appendChild(div);
+  }
+  list.scrollTop=list.scrollHeight;
+}
+
+function logEvents(b, ev){
+  for(let i=0;i<EVENT_ORDER.length;i++){
+    const key=EVENT_ORDER[i];
+    if(!ev.has(key)) continue;
+    const meta=EVENT_META[key];
+    if(!meta) continue;
+    log(b, meta.text, meta.eq, 'hi');
+  }
+}
+
+function applyHeat(b){
+  if(b.heatKJ>0.0001){
+    const dT=b.heatKJ*1000/(Math.max(30,b.vol)*4.18);
+    b.temp=Math.min(96, b.temp+dT);
+    b.heatKJ=0;
+  }
+}
+
+function addReagentTo(index, reagentId){
+  const b=state.beakers[index];
+  const r=REAGENTS.find(x=>x.id===reagentId);
+  if(!b || !r) return;
+
+  if(r.kind==='liquid'){
+    if(b.vol + r.dose > MAX_VOL){
+      toast('烧杯 '+b.name+' 已接近满杯');
+      return;
+    }
+    b.vol += r.dose;
+    for(const key in r.add){
+      if(key==='litmus' || key==='phenol') b.ind[key]+=r.add[key];
+      else incM(b.aq, key, r.add[key]);
+    }
+    log(b, '加入 '+r.dose+' mL '+r.name, '');
+    splashBang(b, r.color);
+  } else {
+    const key=Object.keys(r.add)[0];
+    incM(b.solids, key, r.add[key]);
+    if(!b.solidPos[key]){
+      b.solidPos[key]={x:0.30+Math.random()*0.40, rot:(Math.random()-0.5)*0.9};
+    }
+    log(b, '加入 '+r.name, '');
+  }
+
+  const ev=new Set();
+  react(b, ev);
+  logEvents(b, ev);
+  applyHeat(b);
+  updateAppearance(b);
+
+  b.history = b.history || new Set();
+  ev.forEach(k=>{ b.history.add(k); state.history.add(k); });
+
+  updateCard(b);
+  if(state.selected===index) renderInfo();
+  checkTasks();
+}
+
+function splashBang(b, colorHex){
+  b.amp=1.4;
+  const surf=b.surfY || IB;
+  const c=hexToRgb(colorHex);
+  for(let i=0;i<14;i++){
+    b.splashes.push({
+      x: IX+6+Math.random()*(IW-12),
+      y: surf-1,
+      vx: (Math.random()-0.5)*42,
+      vy: -26-Math.random()*52,
+      life: 0.45+Math.random()*0.35,
+      r: 0.9+Math.random()*1.5,
+      c: c
+    });
+  }
+}
+
+function hexToRgb(hex){
+  const h=hex.replace('#','');
+  return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+}
+
+function emptyBeaker(b){
+  b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={};
+  b.ind={litmus:0,phenol:0};
+  b.temp=25; b.heatKJ=0; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
+  b.solidPos={}; b.history=new Set();
+  b.vis.color=[200,228,238]; b.vis.alpha=0;
+  b.vis.targetColor=[200,228,238]; b.vis.targetAlpha=0;
+  log(b, '倒掉溶液，烧杯已清空', '');
+  updateCard(b);
+  if(state.selected===b.id) renderInfo();
+  checkTasks();
+}
+
+/* ============================================================
+   7. 任务
+   ============================================================ */
+function checkTasks(){
+  let dirty=false;
+  for(let i=0;i<TASKS.length;i++){
+    const t=TASKS[i];
+    if(state.tasks[t.id]) continue;
+    let done=false;
+    try { done=t.test(); } catch(e){ done=false; }
+    if(done){
+      state.tasks[t.id]=true;
+      dirty=true;
+      log(null, '任务完成：'+t.title, '', 'task');
+      toast('任务完成 · '+t.title);
+    }
+  }
+  if(dirty) renderTasks();
+}
+
+function renderTasks(){
+  const list=$('taskList');
+  if(!list) return;
+  list.innerHTML='';
+  for(let i=0;i<TASKS.length;i++){
+    const t=TASKS[i];
+    const done=!!state.tasks[t.id];
+    const div=document.createElement('div');
+    div.className='task'+(done?' done':'');
+    div.innerHTML =
+      '<span class="idx">'+t.no+'</span>'+
+      '<div class="tbody"><div class="tt">'+t.title+'</div><div class="td">'+t.desc+'</div></div>'+
+      '<span class="st">'+(done?'已完成':'待完成')+'</span>';
+    list.appendChild(div);
+  }
+}
+
+/* ============================================================
+   8. UI 构建
+   ============================================================ */
+function buildShelf(){
+  const list=$('reagentList');
+  list.innerHTML='';
+  for(let i=0;i<REAGENTS.length;i++){
+    const r=REAGENTS[i];
+    const el=document.createElement('div');
+    el.className='reagent';
+    el.draggable=true;
+    el.dataset.id=r.id;
+    el.innerHTML =
+      '<i class="tp" style="background:'+(TYPE_COLOR[r.type]||'#8fa3c0')+'"></i>'+
+      '<div class="bottle" style="--c:'+r.color+'">'+
+        '<span class="cap"></span><span class="neck"></span>'+
+        '<span class="body"><span class="fill"></span><span class="shine"></span></span>'+
+      '</div>'+
+      '<span class="nm">'+r.name+'</span>'+
+      '<span class="fm">'+r.formula+'</span>';
+
+    el.addEventListener('dragstart', function(e){
+      e.dataTransfer.setData('text/plain', r.id);
+      e.dataTransfer.effectAllowed='copy';
+      el.classList.add('dragging');
+    });
+    el.addEventListener('dragend', function(){
+      el.classList.remove('dragging');
+    });
+    el.addEventListener('click', function(){
+      selectReagent(r.id, el);
+    });
+    list.appendChild(el);
+  }
+}
+
+function selectReagent(id, el){
+  state.active=id;
+  const nodes=document.querySelectorAll('.reagent');
+  for(let i=0;i<nodes.length;i++) nodes[i].classList.remove('selected');
+  if(el) el.classList.add('selected');
+  const r=REAGENTS.find(x=>x.id===id);
+  if(r) toast('已选中「'+r.name+'」，点击烧杯加入');
+}
+
+function buildBeakers(){
+  const wrap=$('beakers');
+  wrap.innerHTML='';
+  for(let i=0;i<state.beakers.length;i++){
+    const b=state.beakers[i];
+    const card=document.createElement('div');
+    card.className='beaker-card'+(i===0?' selected':'');
+    card.dataset.idx=String(i);
+    card.innerHTML =
+      '<div class="b-head"><span class="tag">烧杯 <b>'+b.name+'</b></span><span class="b-temp" id="btemp-'+i+'">25.0 °C</span></div>'+
+      '<canvas></canvas>'+
+      '<div class="b-meta"><span class="vol" id="bvol-'+i+'">0 mL</span><span id="bph-'+i+'">pH 7.00</span></div>'+
+      '<div class="b-actions">'+
+        '<button type="button" data-act="empty">倒掉</button>'+
+        '<button type="button" data-act="clean">清洗</button>'+
+      '</div>';
+
+    const canvas=card.querySelector('canvas');
+    const dpr=Math.min(2, window.devicePixelRatio||1);
+    const wrapEl=$('beakers');
+    const avail=(wrapEl?wrapEl.clientWidth:0)||760;
+    const scale=Math.max(0.92, Math.min(1.14, (avail-28)/(3*(CW+16))));
+    canvas.width=Math.round(CW*dpr*scale);
+    canvas.height=Math.round(CH*dpr*scale);
+    canvas.style.width=Math.round(CW*scale)+'px';
+    canvas.style.height=Math.round(CH*scale)+'px';
+    b.canvas=canvas;
+    b.ctx=canvas.getContext('2d');
+    b.dpr=dpr*scale;
+    card.style.width=Math.round(CW*scale+16)+'px';
+    const headEl=card.querySelector('.b-head');
+    const metaEl=card.querySelector('.b-meta');
+    if(headEl) headEl.style.width=Math.round(CW*scale-26)+'px';
+    if(metaEl) metaEl.style.width=Math.round(CW*scale-42)+'px';
+
+    card.addEventListener('click', function(e){
+      if(e.target.closest('button')) return;
+      if(state.active){
+        addReagentTo(i, state.active);
+      } else {
+        selectBeaker(i);
+      }
+    });
+    card.addEventListener('dblclick', function(e){
+      if(e.target.closest('button')) return;
+      emptyBeaker(b);
+    });
+    card.addEventListener('dragover', function(e){
+      e.preventDefault();
+      e.dataTransfer.dropEffect='copy';
+      card.classList.add('drop');
+    });
+    card.addEventListener('dragleave', function(){
+      card.classList.remove('drop');
+    });
+    card.addEventListener('drop', function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      card.classList.remove('drop');
+      const id=e.dataTransfer.getData('text/plain');
+      if(id) addReagentTo(i, id);
+    });
+
+    const btns=card.querySelectorAll('button');
+    for(let k=0;k<btns.length;k++){
+      btns[k].addEventListener('click', function(e){
+        e.stopPropagation();
+        const act=btns[k].getAttribute('data-act');
+        if(act==='empty') emptyBeaker(b);
+        else if(act==='clean'){
+          emptyBeaker(b);
+          b.temp=25;
+          updateCard(b);
+          if(state.selected===i) renderInfo();
+        }
+      });
+    }
+
+    wrap.appendChild(card);
+  }
+}
+
+function selectBeaker(i){
+  state.selected=i;
+  const cards=document.querySelectorAll('.beaker-card');
+  for(let k=0;k<cards.length;k++){
+    cards[k].classList.toggle('selected', k===i);
+  }
+  renderInfo();
+}
+
+function updateCard(b){
+  const vol=$('bvol-'+b.id);
+  const ph=$('bph-'+b.id);
+  const tp=$('btemp-'+b.id);
+  if(vol) vol.textContent=b.vol+' mL';
+  if(ph) ph.textContent='pH '+pHof(b).toFixed(2);
+  if(tp) tp.textContent=b.temp.toFixed(1)+' °C';
+}
+
+function renderInfo(){
+  const b=state.beakers[state.selected];
+  if(!b) return;
+  $('infoWho').textContent='BEAKER '+b.name;
+  $('iVol').textContent=b.vol+' mL';
+  $('iTemp').textContent=b.temp.toFixed(1)+' °C';
+  $('iPh').textContent=pHof(b).toFixed(2);
+  $('iState').textContent=describeBeaker(b);
+
+  const chips=[];
+  const ions=Object.keys(b.aq).filter(k=>b.aq[k]>1e-4 && ION_META[k]);
+  ions.sort((x,y)=>b.aq[y]-b.aq[x]);
+  for(let i=0;i<Math.min(7,ions.length);i++){
+    chips.push('<span class="chip">'+ION_META[ions[i]].label+'</span>');
+  }
+  Object.keys(b.precip).forEach(k=>{
+    if(b.precip[k]>1e-4 && PRECIP_META[k]) chips.push('<span class="chip p">'+PRECIP_META[k].label+'</span>');
+  });
+  Object.keys(b.solids).forEach(k=>{
+    if(b.solids[k]>1e-4 && SOLID_META[k]) chips.push('<span class="chip s">'+SOLID_META[k].label+'</span>');
+  });
+  if(b.ind.litmus>0) chips.push('<span class="chip">石蕊</span>');
+  if(b.ind.phenol>0) chips.push('<span class="chip">酚酞</span>');
+  if(b.fizz>0.2) chips.push('<span class="chip g">气体逸出</span>');
+  $('iChips').innerHTML=chips.join('');
+}
+
+/* ============================================================
+   9. 交互
+   ============================================================ */
+let toastTimer=null;
+function toast(msg){
+  const el=$('toast');
+  el.textContent=msg;
+  el.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ el.classList.remove('show'); }, 1800);
+}
+
+function resetAll(){
+  for(let i=0;i<state.beakers.length;i++){
+    const b=state.beakers[i];
+    b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={};
+    b.ind={litmus:0,phenol:0};
+    b.temp=25; b.heatKJ=0; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
+    b.solidPos={}; b.history=new Set();
+    b.vis.color=[200,228,238]; b.vis.alpha=0;
+    b.vis.targetColor=[200,228,238]; b.vis.targetAlpha=0;
+    updateCard(b);
+  }
+  state.history=new Set();
+  for(const k in state.tasks) state.tasks[k]=false;
+  state.log=[];
+  const fresh=state.beakers[0];
+  fresh.vol=50;
+  updateAppearance(fresh);
+  fresh.vis.color=fresh.vis.targetColor.slice();
+  fresh.vis.alpha=fresh.vis.targetAlpha;
+  updateCard(fresh);
+  state.selected=0;
+  state.active=null;
+  const nodes=document.querySelectorAll('.reagent');
+  for(let i=0;i<nodes.length;i++) nodes[i].classList.remove('selected');
+  const cards=document.querySelectorAll('.beaker-card');
+  for(let i=0;i<cards.length;i++) cards[i].classList.toggle('selected', i===0);
+  renderTasks();
+  renderLog();
+  renderInfo();
+  log(null, '实验台已重置', '', 'sys');
+  toast('实验台已重置');
+}
+
+function init(){
+  buildShelf();
+  buildBeakers();
+  renderTasks();
+  renderLog();
+  renderInfo();
+
+  const first=state.beakers[0];
+  first.vol=50;
+  updateAppearance(first);
+  first.vis.color=first.vis.targetColor.slice();
+  first.vis.alpha=first.vis.targetAlpha;
+  log(first, '已加入 50 mL 蒸馏水', '');
+  updateCard(first);
+  renderInfo();
+
+  $('resetBtn').addEventListener('click', resetAll);
+  $('logClear').addEventListener('click', function(){
+    state.log=[];
+    renderLog();
+  });
+  $('helpBtn').addEventListener('click', function(){ $('help').classList.add('open'); });
+  $('helpClose').addEventListener('click', function(){ $('help').classList.remove('open'); });
+  $('help').addEventListener('click', function(e){
+    if(e.target && e.target.id==='help') $('help').classList.remove('open');
+  });
+
+  requestAnimationFrame(frame);
+}
+
+window.__lab={
+  state:state,
+  add:function(i,id){ addReagentTo(i,id); },
+  empty:function(i){ emptyBeaker(state.beakers[i]); },
+  reset:resetAll
+};
+
+init();
+
+})();
+</script>
+</body>
+</html>
