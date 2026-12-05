@@ -20,7 +20,7 @@ jobs:
 
       - name: Fetch live app
         run: |
-          curl -fsSL -A "Mozilla/5.0" "https://4mns48agvpwbn.doubao.link/app/app_17kcunws7h2" -o /tmp/index.html
+          curl -fsSL -A "Mozilla/5.0" "https://4mns48agvpwbn.doubao.link/app/app_17kcunws7h2?sync=${GITHUB_RUN_ID}" -o /tmp/index.html
           ls -l /tmp/index.html
           head -c 32 /tmp/index.html
 
