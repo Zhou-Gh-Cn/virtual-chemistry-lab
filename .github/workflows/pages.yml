@@ -24,11 +24,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Bootstrap source
+      - name: Sync source from live app
         run: |
-          if [ ! -s index.html ]; then
-            curl -fsSL "https://aka.doubaocdn.com/s/GlKNgHDIpt" -o index.html
-          fi
+          curl -fsSL "https://4mns48agvpwbn.doubao.link/app/app_17kcunws7h2" -o index.html
           ls -l index.html
           head -c 32 index.html
 
@@ -38,7 +36,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add index.html
-            git commit -m "Add virtual chemistry lab source [skip ci]"
+            git commit -m "Sync virtual chemistry lab source [skip ci]"
             git push
           fi
 
