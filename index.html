@@ -254,6 +254,8 @@
     -webkit-mask-image:radial-gradient(70% 70% at 50% 45%,#000 20%,transparent 100%);
   }
   .desk-apparatus{position:absolute;inset:0;z-index:2;pointer-events:none}
+  .beaker-attach-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
+  .beaker-attach-layer .apparatus{pointer-events:auto}
   .desk-caption{
     position:absolute;left:16px;bottom:8px;z-index:5;display:flex;align-items:center;gap:9px;
     font-size:9px;color:#5e4f42;letter-spacing:.08em;pointer-events:none;
@@ -890,6 +892,14 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
 .beaker-card.selected{border-color:rgba(10,132,255,.65);background:rgba(10,132,255,.12);box-shadow:0 0 0 1px rgba(10,132,255,.22),0 18px 40px rgba(0,0,0,.30);z-index:4}
 .beaker-card.dragging-card{cursor:grabbing;transition:none;z-index:9;background:rgba(10,132,255,.14)}
 .beaker-card.drop{border-color:#0a84ff;background:rgba(10,132,255,.16);box-shadow:0 0 24px rgba(10,132,255,.22)}
+.beaker-card.snap-target{border-color:#64d2ff;background:rgba(100,210,255,.10);box-shadow:0 0 0 1px rgba(100,210,255,.35),0 0 28px rgba(10,132,255,.24);z-index:8}
+.beaker-card.snap-target .b-grip{color:#64d2ff}
+.beaker-card.has-delivery::after{
+  content:"";position:absolute;right:5px;top:43px;width:8px;height:8px;border-radius:50%;
+  background:#64d2ff;box-shadow:0 0 0 3px rgba(10,132,255,.16),0 0 14px rgba(100,210,255,.7);
+  pointer-events:none;z-index:9;
+}
+.apparatus.beaker-linked .app-badge{color:#64d2ff;border-color:rgba(100,210,255,.42);background:rgba(10,132,255,.22)}
 .beaker-card.heating{border-color:rgba(255,159,10,.42);background:rgba(255,159,10,.07);box-shadow:0 0 26px rgba(255,159,10,.10)}
 .b-head{width:186px}
 .b-head .tag{display:flex;align-items:center;gap:5px;color:#8e8e93;font-family:"SF Mono","Cascadia Code",Consolas,monospace;font-size:10px}
@@ -958,7 +968,9 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
 .gasjar-gas{position:absolute;left:3px;right:3px;bottom:3px;height:0;border-radius:2px 2px 7px 7px;opacity:.82;transition:height .4s}
 .gasjar-read{position:absolute;left:50%;top:16px;transform:translateX(-50%);font-family:"SF Mono","Cascadia Code",Consolas,monospace;font-size:8px;color:#f5f5f7;background:rgba(0,0,0,.38);padding:1px 4px;border-radius:4px;white-space:nowrap;z-index:4}
 .app-delivery .app-inner{width:104px;height:58px}
+.apparatus.beaker-linked .app-inner{width:58px;height:34px}
 .delivery-svg{width:104px;height:58px;overflow:visible;filter:drop-shadow(0 3px 4px rgba(0,0,0,.3))}
+.apparatus.beaker-linked .delivery-svg{width:58px;height:34px}
 .delivery-svg .glass{stroke:rgba(205,235,255,.62);stroke-width:6;stroke-linecap:round;fill:none}
 .delivery-svg .shine{stroke:rgba(255,255,255,.55);stroke-width:1.4;stroke-linecap:round;fill:none}
 .app-trough .app-inner{width:96px;height:52px}
@@ -1067,6 +1079,7 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
         <svg class="assembly-links" id="assemblyLinks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
         <div class="desk-apparatus" id="deskApparatus"></div>
         <div class="beakers" id="beakers"></div>
+        <div class="beaker-attach-layer" id="beakerAttachLayer"></div>
         <div class="desk-caption">
           <span class="desk-status" id="deskStatus">桌面布置 · 点击器材互动</span>
           <i></i>
@@ -1123,7 +1136,7 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
     <ul>
       <li><b>加试剂：</b>从左侧试剂架拖一瓶到烧杯；也可以先点试剂、再点烧杯。试剂架支持搜索与分类。</li>
       <li><b>器材：</b>左侧切到「器材」，拖酒精灯、铁架台、试管、集气瓶、水槽、量筒、温度计等到桌面；点击器材互动，按住可挪位置。</li>
-      <li><b>自动组装：</b>把酒精灯拖到三脚架下方、石棉网拖到三脚架上、蒸发皿/坩埚拖到石棉网上、集气瓶拖进水槽、导管拖到集气瓶、试管拖到试管架或铁架台上，松手会自动吸附成组。拖动组装底座可整体移动，拖开某个部件则拆下。</li>
+      <li><b>自动组装：</b>把酒精灯拖到三脚架下方、石棉网拖到三脚架上、蒸发皿/坩埚拖到石棉网上、集气瓶拖进水槽、导管拖到集气瓶或烧杯、试管拖到试管架或铁架台上，松手会自动吸附成组。拖动组装底座可整体移动，拖开某个部件则拆下。</li>
       <li><b>桌面：</b>烧杯和器材都能按住拖动；点击烧杯可选中，双击倒掉，空白处可放下当前选中的器材。</li>
       <li><b>剂量：</b>实验台顶部可切换每次加入 10 / 20 / 30 mL 液体；指示剂固定 2 mL，固体每次 1 块。</li>
       <li><b>加热：</b>点击酒精灯点燃，拖到有溶液的烧杯下方即开始加热；烧杯下方「加热」也可。玻璃棒可搅拌，试管可从选中烧杯取样。</li>
@@ -1363,7 +1376,7 @@ const EQUIPMENT = [
   {id:'crucible',name:'坩埚',   en:'CRUCIBLE', desc:'点击开合坩埚盖，用于高温灼烧固体'},
   {id:'balance', name:'托盘天平',en:'BALANCE', desc:'点击查看称量提示，演示固体称量'},
   {id:'gasjar',  name:'集气瓶', en:'GAS JAR',  desc:'点击从有气体的烧杯收集气体；再点倒空'},
-  {id:'delivery',name:'导管',   en:'TUBING',   desc:'连接集气瓶与反应容器，演示气体导出'},
+  {id:'delivery',name:'导管',   en:'TUBING',   desc:'连接集气瓶或烧杯，演示气体导出'},
   {id:'trough',  name:'水槽',   en:'TROUGH',   desc:'点击注水/排水，可配合集气瓶排水集气'},
   {id:'spoon',   name:'燃烧匙', en:'SPOON',    desc:'点击取少量固体，放在酒精灯上灼烧'},
   {id:'cylinder',name:'量筒',   en:'CYLINDER', desc:'点击读取当前选中烧杯的体积'},
@@ -1383,6 +1396,7 @@ const ASSEMBLY_RULES = [
   {id:'spoon-lamp', child:'spoon', targets:['lamp'], dxPx:0, dyPx:-66, label:'燃烧匙'},
   {id:'gasjar-trough', child:'gasjar', targets:['trough'], dxPx:0, dyPx:-10, label:'集气瓶'},
   {id:'delivery-gasjar', child:'delivery', targets:['gasjar'], dxPx:14, dyPx:-58, label:'导管'},
+  {id:'delivery-beaker', child:'delivery', targets:['beaker'], dxPx:3, dyPx:24, label:'导管'},
   {id:'tube-rack', child:'tube', targets:['rack'], dxPx:-26, dyPx:-2, label:'试管'},
   {id:'tube-stand', child:'tube', targets:['stand'], dxPx:-16, dyPx:-58, label:'试管'}
 ];
@@ -2766,11 +2780,57 @@ function appGroupTitle(a){
   if(kinds.has('stand')) return '铁架台';
   return '实验装置';
 }
+function beakerUid(b){
+  return 'beaker-'+(b && b.id!==undefined ? b.id : 0);
+}
+function beakerByUid(uid){
+  if(!uid || uid.indexOf('beaker-')!==0) return null;
+  const id=parseInt(uid.slice(7),10);
+  return state.beakers.find(function(b){ return b.id===id; }) || null;
+}
+function beakerMouth(b){
+  const desk=$('desk');
+  if(!desk || !b || !b.card) return {x:b?b.deskX:50, y:b?b.deskY:50};
+  const dr=desk.getBoundingClientRect();
+  const cr=b.card.getBoundingClientRect();
+  if(!dr.width || !dr.height) return {x:b.deskX, y:b.deskY};
+  const c=b.canvas ? b.canvas.getBoundingClientRect() : cr;
+  return {
+    x:(c.left+c.width/2-dr.left)/dr.width*100,
+    y:(c.top+Math.max(8,Math.min(22,c.height*.10))-dr.top)/dr.height*100
+  };
+}
+function beakerPort(b){
+  const desk=$('desk');
+  if(!desk || !b || !b.card) return beakerMouth(b);
+  const dr=desk.getBoundingClientRect();
+  const cr=b.card.getBoundingClientRect();
+  if(!dr.width || !dr.height) return beakerMouth(b);
+  const mouth=beakerMouth(b);
+  return {
+    x:(cr.right-dr.left)/dr.width*100,
+    y:mouth.y
+  };
+}
+function beakerTarget(b){
+  const mouth=beakerMouth(b);
+  return {
+    uid:beakerUid(b), kind:'beaker', isBeaker:true, beaker:b,
+    name:'烧杯 '+b.name, x:mouth.x, y:mouth.y
+  };
+}
 function assemblyPosition(target, rule){
   const desk=$('desk');
   if(!desk) return {x:target.x,y:target.y};
   const r=desk.getBoundingClientRect();
   if(!r.width || !r.height) return {x:target.x,y:target.y};
+  if(target && target.isBeaker && target.beaker){
+    const port=beakerPort(target.beaker);
+    return {
+      x:port.x+(rule.dxPx||0)/r.width*100,
+      y:port.y+(rule.dyPx||0)/r.height*100
+    };
+  }
   return {
     x:target.x+(rule.dxPx||0)/r.width*100,
     y:target.y+(rule.dyPx||0)/r.height*100
@@ -2780,34 +2840,47 @@ function findSnapCandidate(a){
   if(!a) return null;
   let best=null;
   const descendants=appDescendants(a);
+  const beakerTargets=state.beakers.map(beakerTarget);
+  const consider=function(target, rule){
+    if(!target || (!target.isBeaker && target.uid===a.uid)) return;
+    if(!target.isBeaker && descendants.indexOf(target)>=0) return;
+    const pos=assemblyPosition(target, rule);
+    const nearTarget=Math.abs(a.x-target.x)<=18 && Math.abs(a.y-target.y)<=24;
+    const nearPos=Math.abs(a.x-pos.x)<=13 && Math.abs(a.y-pos.y)<=17;
+    if(!nearTarget && !nearPos) return;
+    const score=Math.abs(a.x-pos.x)+Math.abs(a.y-pos.y)*0.8;
+    if(!best || score<best.score){
+      best={target:target, rule:rule, x:pos.x, y:pos.y, score:score};
+    }
+  };
   ASSEMBLY_RULES.forEach(function(rule){
     if(rule.child!==a.kind) return;
     if(rule.requiresAbsent && state.apparatus.some(function(x){ return x.kind===rule.requiresAbsent; })) return;
     rule.targets.forEach(function(kind){
+      if(kind==='beaker'){
+        beakerTargets.forEach(function(target){ consider(target, rule); });
+        return;
+      }
       state.apparatus.forEach(function(target){
-        if(!target || target.uid===a.uid || target.kind!==kind) return;
-        if(descendants.indexOf(target)>=0) return;
-        const pos=assemblyPosition(target, rule);
-        const nearTarget=Math.abs(a.x-target.x)<=18 && Math.abs(a.y-target.y)<=24;
-        const nearPos=Math.abs(a.x-pos.x)<=13 && Math.abs(a.y-pos.y)<=17;
-        if(!nearTarget && !nearPos) return;
-        const score=Math.abs(a.x-pos.x)+Math.abs(a.y-pos.y)*0.8;
-        if(!best || score<best.score){
-          best={target:target, rule:rule, x:pos.x, y:pos.y, score:score};
-        }
+        if(target && target.kind===kind) consider(target, rule);
       });
     });
   });
   return best;
 }
 function clearSnapHighlights(){
-  const nodes=document.querySelectorAll('.apparatus.snap-target');
+  const nodes=document.querySelectorAll('.apparatus.snap-target, .beaker-card.snap-target');
   for(let i=0;i<nodes.length;i++) nodes[i].classList.remove('snap-target');
 }
 function highlightSnapCandidate(a){
   clearSnapHighlights();
   const found=findSnapCandidate(a);
   if(!found) return;
+  if(found.target.isBeaker){
+    const card=document.querySelector('.beaker-card[data-idx="'+found.target.beaker.id+'"]');
+    if(card) card.classList.add('snap-target');
+    return;
+  }
   const el=document.querySelector('.apparatus[data-uid="'+found.target.uid+'"]');
   if(el) el.classList.add('snap-target');
 }
@@ -2825,7 +2898,7 @@ function assembleApp(a, target, rule){
   renderApparatus();
   updateLampHeating();
   updateDeskStatus();
-  const title=appGroupTitle(a);
+  const title=target.isBeaker ? ('导管 · 烧杯 '+target.beaker.name) : appGroupTitle(a);
   toast('已自动组装 · '+title);
   log(null,'器材自动组装：'+title,'','sys');
 }
@@ -2841,6 +2914,13 @@ function renderAssemblyLinks(){
   const parts=[];
   state.apparatus.forEach(function(a){
     if(!a.parentUid) return;
+    const beakerParent=beakerByUid(a.parentUid);
+    if(beakerParent){
+      const port=beakerPort(beakerParent);
+      parts.push('<line x1="'+a.x.toFixed(2)+'" y1="'+a.y.toFixed(2)+'" x2="'+port.x.toFixed(2)+'" y2="'+port.y.toFixed(2)+'"></line>');
+      parts.push('<circle cx="'+a.x.toFixed(2)+'" cy="'+a.y.toFixed(2)+'" r="0.65"></circle>');
+      return;
+    }
     const parent=appByUid(a.parentUid);
     if(!parent) return;
     parts.push('<line x1="'+a.x.toFixed(2)+'" y1="'+a.y.toFixed(2)+'" x2="'+parent.x.toFixed(2)+'" y2="'+parent.y.toFixed(2)+'"></line>');
@@ -2914,18 +2994,22 @@ function apparatusInner(a){
 
 function renderApparatus(){
   const layer=$('deskApparatus');
+  const attachLayer=$('beakerAttachLayer');
   if(!layer) return;
   layer.innerHTML='';
+  if(attachLayer) attachLayer.innerHTML='';
   state.apparatus.forEach(function(a){
     const def=EQUIP_BY_ID[a.kind];
     if(!def) return;
     const kids=appChildren(a.uid);
+    const beakerParent=beakerByUid(a.parentUid);
     const assembled=!!a.parentUid || kids.length>0;
     const el=document.createElement('div');
     el.className='apparatus app-'+a.kind+(state.selectedApp===a.uid?' selected':'')+(assembled?' assembled':'');
     el.classList.toggle('has-gauze', a.kind==='tripod' && kids.some(function(k){ return k.kind==='gauze'; }));
     el.classList.toggle('has-tube', a.kind==='stand' && kids.some(function(k){ return k.kind==='tube'; }));
     el.classList.toggle('assembly-root', kids.length>0);
+    el.classList.toggle('beaker-linked', !!beakerParent);
     el.dataset.uid=a.uid;
     el.dataset.lit=a.lit?'true':'false';
     el.dataset.lid=a.lid?'true':'false';
@@ -2943,12 +3027,18 @@ function renderApparatus(){
     if(kids.length) z=Math.max(z,3);
     el.style.zIndex=z;
     const extra=a.gas?(' · '+gasLabel(a.gas.id)):(a.reading?(' · '+a.reading):'');
-    el.title=def.name+extra+(assembled?' · 已组装':'')+' · '+def.desc;
+    el.title=def.name+extra+(beakerParent?(' · 连接烧杯 '+beakerParent.name):'')+(assembled?' · 已组装':'')+' · '+def.desc;
     el.innerHTML='<div class="app-inner">'+apparatusInner(a)+'</div>'+
-      (kids.length?'<div class="app-badge">组装 · '+appGroupTitle(a)+'</div>':'')+
+      (kids.length?'<div class="app-badge">组装 · '+appGroupTitle(a)+'</div>':
+       beakerParent?'<div class="app-badge">连接 · 烧杯 '+beakerParent.name+'</div>':'')+
       '<div class="app-label">'+def.name+extra+'</div>';
     el.addEventListener('pointerdown', function(ev){ bindAppDrag(ev, el, a); });
-    layer.appendChild(el);
+    (beakerParent && attachLayer ? attachLayer : layer).appendChild(el);
+  });
+  document.querySelectorAll('.beaker-card').forEach(function(card){ card.classList.remove('has-delivery'); });
+  state.apparatus.forEach(function(a){
+    const b=beakerByUid(a.parentUid);
+    if(b && b.card) b.card.classList.add('has-delivery');
   });
   renderAssemblyLinks();
   updateDeskStatus();
@@ -3375,10 +3465,12 @@ function buildBeakers(){
         const maxT=Math.max(0,dr.height-card.offsetHeight);
         const nl=Math.max(0,Math.min(maxL,sl+dx));
         const nt=Math.max(0,Math.min(maxT,st+dy));
+        const oldX=b.deskX, oldY=b.deskY;
         b.deskX=nl/dr.width*100;
         b.deskY=nt/dr.height*100;
         card.style.left=b.deskX+'%';
         card.style.top=b.deskY+'%';
+        syncBeakerAttachments(b, b.deskX-oldX, b.deskY-oldY);
       }
       function onUp(ev){
         if(ev.pointerId!==pid) return;
@@ -3426,7 +3518,40 @@ function layoutBeakers(){
     b.card.style.left=b.deskX+'%';
     b.card.style.top=b.deskY+'%';
   }
+  relayoutBeakerAttachments();
   updateLampHeating();
+}
+
+function syncBeakerAttachments(b, dx, dy){
+  if(!b || (!dx && !dy)) return;
+  state.apparatus.forEach(function(a){
+    if(a.parentUid!==beakerUid(b)) return;
+    [a].concat(appDescendants(a)).forEach(function(item){
+      item.x=Math.max(4,Math.min(96,item.x+dx));
+      item.y=Math.max(8,Math.min(94,item.y+dy));
+      const node=document.querySelector('.apparatus[data-uid="'+item.uid+'"]');
+      if(node){ node.style.left=item.x+'%'; node.style.top=item.y+'%'; }
+    });
+  });
+  renderAssemblyLinks();
+}
+
+function relayoutBeakerAttachments(){
+  let changed=false;
+  state.apparatus.forEach(function(a){
+    const b=beakerByUid(a.parentUid);
+    if(!b) return;
+    const rule=ASSEMBLY_RULES.find(function(r){ return r.id===a.assemblyRule; });
+    if(!rule) return;
+    const pos=assemblyPosition(beakerTarget(b), rule);
+    const dx=pos.x-a.x, dy=pos.y-a.y;
+    if(Math.abs(dx)<0.01 && Math.abs(dy)<0.01) return;
+    a.x=pos.x; a.y=pos.y;
+    appDescendants(a).forEach(function(child){ child.x+=dx; child.y+=dy; });
+    changed=true;
+  });
+  if(changed) renderApparatus();
+  else renderAssemblyLinks();
 }
 
 function resetBeakerLayout(){
@@ -3436,6 +3561,7 @@ function resetBeakerLayout(){
     b.deskX=home.x; b.deskY=home.y;
     if(b.card){ b.card.style.left=b.deskX+'%'; b.card.style.top=b.deskY+'%'; }
   }
+  relayoutBeakerAttachments();
   updateLampHeating();
 }
 
@@ -3587,7 +3713,7 @@ function init(){
 
   const beakerWrap=$('beakers');
   if(beakerWrap){
-    beakerWrap.addEventListener('scroll', function(){ updateLampHeating(); });
+    beakerWrap.addEventListener('scroll', function(){ updateLampHeating(); relayoutBeakerAttachments(); });
   }
 
   let resizeTimer=0;
