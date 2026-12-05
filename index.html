@@ -586,6 +586,15 @@
     color:#93a2b8;font-size:10px;font-family:inherit;padding:3px 9px;border-radius:7px;cursor:pointer;transition:.14s;
   }
   .b-actions button:hover{color:#e6efff;border-color:rgba(120,170,255,.42);background:rgba(90,140,255,.10)}
+  .b-actions button.on{color:#ffd60a;border-color:rgba(255,159,10,.42);background:rgba(255,159,10,.12)}
+  .b-steam{position:absolute;left:56%;top:40px;width:58px;height:36px;transform:translateX(-50%);pointer-events:none;opacity:0;transition:opacity .25s;z-index:6}
+  .b-steam i{position:absolute;bottom:0;width:2.5px;height:30px;border-radius:50%;background:linear-gradient(180deg,rgba(238,250,255,0),rgba(238,250,255,.62));filter:blur(.6px);animation:steamRise 2.4s infinite ease-in-out}
+  .b-steam i:nth-child(1){left:19px;animation-delay:.1s}
+  .b-steam i:nth-child(2){left:29px;height:29px;animation-delay:.9s}
+  .beaker-card[data-steam="true"] .b-steam{opacity:1}
+  .beaker-card.pour-source{border-color:rgba(255,159,10,.55);background:rgba(255,159,10,.06);box-shadow:0 0 0 1px rgba(255,159,10,.12),0 18px 40px rgba(0,0,0,.32)}
+  .beaker-card.pour-target{border-color:rgba(100,210,255,.38);background:rgba(100,210,255,.045)}
+  .beaker-card.pour-target::after{content:"点击倒入";position:absolute;right:8px;bottom:7px;font-size:8px;letter-spacing:.06em;color:rgba(160,225,255,.82);background:rgba(5,20,34,.72);border:1px solid rgba(100,210,255,.3);border-radius:5px;padding:2px 5px;pointer-events:none;z-index:4}
   .bench-foot{
     position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:12px;
     padding:10px 12px 14px;font-size:10px;color:#5b6a81;letter-spacing:.04em;
@@ -981,6 +990,9 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
 .tube-outline{fill:none;stroke:#0a1119;stroke-width:6.4;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .tube-glass{fill:none;stroke:rgba(207,239,255,.72);stroke-width:3.8;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 3px rgba(100,210,255,.30))}
 .tube-shine{fill:none;stroke:rgba(255,255,255,.58);stroke-width:.9;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.tube-link.flowing .tube-glass{stroke-dasharray:2.2 8.5;animation:tubeFlow .9s linear infinite;stroke:rgba(170,245,255,.94)}
+.tube-link.flowing .tube-badge{color:#d8fbff;border-color:rgba(100,235,255,.7);box-shadow:0 4px 12px rgba(0,0,0,.3),0 0 18px rgba(80,220,255,.38)}
+@keyframes tubeFlow{to{stroke-dashoffset:-42}}
 .tube-handle{position:absolute;width:30px;height:30px;transform:translate(-50%,-50%);border-radius:50%;pointer-events:auto;cursor:grab;z-index:4;touch-action:none}
 .tube-handle::before{content:"";position:absolute;left:50%;top:50%;width:15px;height:15px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid rgba(215,244,255,.92);background:radial-gradient(circle at 35% 30%,rgba(18,29,42,.96),rgba(7,12,19,.98));box-shadow:0 0 0 3px rgba(8,15,24,.7),0 0 13px rgba(100,210,255,.42)}
 .tube-handle.free::before{border-style:dashed;border-color:rgba(100,210,255,.78);background:rgba(8,20,32,.86);box-shadow:0 0 0 3px rgba(8,15,24,.55),0 0 14px rgba(100,210,255,.35)}
@@ -1000,6 +1012,15 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
 .trough-body{position:absolute;left:2px;right:2px;bottom:2px;height:42px;border:1px solid rgba(195,228,255,.38);border-radius:5px 5px 8px 8px;background:linear-gradient(155deg,rgba(225,245,255,.16),rgba(90,130,165,.06));overflow:hidden;box-shadow:0 4px 8px rgba(0,0,0,.25)}
 .trough-body::before{content:"";position:absolute;left:4px;right:4px;top:4px;height:2px;background:rgba(255,255,255,.38);border-radius:2px}
 .trough-water{position:absolute;left:3px;right:3px;bottom:3px;height:0;background:linear-gradient(180deg,rgba(86,196,255,.45),rgba(36,120,190,.35));transition:height .35s}
+.app-dropper .app-inner{width:64px;height:78px}
+.dropper-bulb{position:absolute;left:20px;top:2px;width:24px;height:26px;border-radius:50% 50% 43% 43%;background:linear-gradient(180deg,#e2edf6 0%,#b4c8d9 24%,#728ba0 68%,#4d657a 100%);border:1px solid rgba(222,242,255,.68);box-shadow:inset 0 2px 4px rgba(255,255,255,.42),0 4px 9px rgba(0,0,0,.32)}
+.dropper-bulb::after{content:"";position:absolute;left:3px;right:3px;top:6px;height:12px;border-radius:5px;background:repeating-linear-gradient(180deg,rgba(30,48,64,.22) 0 1px,transparent 1px 4px);opacity:.75}
+.dropper-stem{position:absolute;left:28px;top:28px;width:7px;height:44px;border-radius:2px 2px 4px 4px;border:1px solid rgba(205,235,255,.58);background:linear-gradient(90deg,rgba(255,255,255,.34),rgba(180,220,245,.14));box-shadow:0 2px 4px rgba(0,0,0,.25);overflow:hidden}
+.dropper-stem::before{content:"";position:absolute;left:1px;right:1px;bottom:5px;height:42%;border-radius:2px;background:linear-gradient(180deg,rgba(150,235,255,.78),rgba(50,170,220,.52))}
+.dropper-stem::after{content:"";position:absolute;left:50%;bottom:-4px;width:1px;height:4px;background:rgba(190,235,255,.52);transform:translateX(-50%)}
+.dropper-drop{position:absolute;left:30px;top:75px;width:4px;height:4px;border-radius:50%;background:#64d2ff;opacity:0;box-shadow:0 0 8px rgba(100,210,255,.9)}
+.apparatus.dropping .dropper-drop{animation:dropFall .48s ease-in}
+@keyframes dropFall{0%{opacity:1;transform:translateY(-3px) scale(.8)}70%{opacity:.9}100%{opacity:0;transform:translateY(13px) scale(1.15)}}
 .app-spoon .app-inner{width:82px;height:64px}
 .spoon-handle{position:absolute;left:34px;top:4px;width:4px;height:46px;border-radius:2px;background:linear-gradient(90deg,#8c98a5,#d4dde7,#6e7b88);transform:rotate(18deg);transform-origin:50% 100%}
 .spoon-bowl{position:absolute;left:8px;bottom:2px;width:26px;height:16px;border-radius:0 0 50% 50% / 0 0 92% 92%;background:linear-gradient(180deg,#cbd5e0,#6c7885);border:1px solid rgba(255,255,255,.3);box-shadow:0 4px 7px rgba(0,0,0,.35);overflow:hidden}
@@ -1059,7 +1080,7 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
         <p>VIRTUAL CHEMISTRY LAB</p>
       </div>
     </div>
-    <div class="head-note"><span class="dot"></span>66 个反应模板 · 16 件器材 · 方程式自动配平</div>
+    <div class="head-note"><span class="dot"></span>66 个反应模板 · 17 件器材 · 方程式自动配平</div>
     <div class="head-actions">
       <button id="helpBtn" class="btn ghost" type="button">实验说明</button>
       <button id="resetBtn" class="btn" type="button">重置实验台</button>
@@ -1163,6 +1184,9 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
       <li><b>器材：</b>左侧切到「器材」，拖酒精灯、铁架台、试管、集气瓶、水槽、量筒、温度计等到桌面；点击器材互动，按住可挪位置。</li>
       <li><b>自动组装：</b>把酒精灯拖到三脚架下方、石棉网拖到三脚架上、蒸发皿/坩埚拖到石棉网上、集气瓶拖进水槽、试管拖到试管架或铁架台上，松手会自动吸附成组。拖动组装底座可整体移动，拖开某个部件则拆下。</li>
       <li><b>双端导管：</b>先把导管拖到烧杯口、集气瓶口、水槽上沿或试管口附近，自动接上一端；再拖动两端的圆环，把另一端接到其他器材。两端可连接任意两种器材，拖动烧杯或器材时管路会跟随。</li>
+      <li><b>倾倒与蒸发：</b>点烧杯下方「倾倒」，再点另一只烧杯，可转移最多 20 mL 溶液和溶质；加热时水分蒸发，溶液浓缩后杯底会析出晶体。</li>
+      <li><b>连续导气：</b>导管两端分别接烧杯和集气瓶后，烧杯里生成的气体会持续通过导管进入集气瓶，管壁出现流动光点。</li>
+      <li><b>胶头滴管：</b>左侧切到「器材」拖出胶头滴管，先在试剂架选一种液体，再点滴管，向当前选中的烧杯精确滴加 1 mL。</li>
       <li><b>桌面：</b>烧杯和器材都能按住拖动；点击烧杯可选中，双击倒掉，空白处可放下当前选中的器材。</li>
       <li><b>剂量：</b>实验台顶部可切换每次加入 10 / 20 / 30 mL 液体；指示剂固定 2 mL，固体每次 1 块。</li>
       <li><b>加热：</b>点击酒精灯点燃，拖到有溶液的烧杯下方即开始加热；烧杯下方「加热」也可。玻璃棒可搅拌，试管可从选中烧杯取样。</li>
@@ -1384,7 +1408,13 @@ const TASKS = [
   {id:'redox', no:'05', title:'氧化还原褪色', desc:'酸性高锰酸钾遇还原剂褪色',
    test:()=>['kmno4_fe','cr2o7_fe','kmno4_etoh','cr2o7_etoh','cl2_i','i2_s2o3'].some(k=>state.history.has(k))},
   {id:'organic', no:'06', title:'有机反应', desc:'酯化生成乙酸乙酯，或醛的银镜反应',
-   test:()=>state.beakers.some(b=>(b.aq['CH3COOC2H5']||0)>0.0004 || b.mirror)}
+   test:()=>state.beakers.some(b=>(b.aq['CH3COOC2H5']||0)>0.0004 || b.mirror)},
+  {id:'crystal', no:'07', title:'蒸发结晶', desc:'加热一杯溶液，蒸去水分并析出晶体',
+   test:()=>state.beakers.some(b=>b.crystals>0.2)},
+  {id:'gasflow', no:'08', title:'连续导气', desc:'用导管把烧杯气体持续导入集气瓶',
+   test:()=>!!state.gasFlowSeen},
+  {id:'dropper', no:'09', title:'滴管加液', desc:'用胶头滴管向烧杯滴加 1 mL 液体',
+   test:()=>!!state.usedDropper}
 ];
 
 /* ============================================================
@@ -1394,6 +1424,7 @@ const EQUIPMENT = [
   {id:'lamp',    name:'酒精灯', en:'LAMP',     desc:'点击点燃；拖到有溶液的烧杯下方加热'},
   {id:'stand',   name:'铁架台', en:'STAND',    desc:'固定试管或烧杯，配合酒精灯使用'},
   {id:'tube',    name:'试管',   en:'TUBE',     desc:'点击从当前选中的烧杯取 5 mL 样品'},
+  {id:'dropper', name:'胶头滴管',en:'DROPPER', desc:'先在试剂架选液体，再点击滴管向选中烧杯滴加 1 mL'},
   {id:'rack',    name:'试管架', en:'RACK',     desc:'放置试管，保持桌面整洁'},
   {id:'tripod',  name:'三脚架', en:'TRIPOD',   desc:'支撑石棉网或蒸发皿，下方可放酒精灯'},
   {id:'gauze',   name:'石棉网', en:'GAUZE',    desc:'让受热更均匀，配合三脚架使用'},
@@ -1439,6 +1470,7 @@ const EQUIP_ICONS = {
   balance:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M24 12v24M12 36h24M9 19h30M9 19l-4 8h8l-4-8zM39 19l-4 8h8l-4-8z"/></svg>',
   gasjar:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12h18M17 12v25c0 4 3 6 7 6s7-2 7-6V12M14 12h20M18 7h12"/><path d="M18 29h12M18 34h12M18 24h12"/></svg>',
   delivery:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18h27c7 0 10 4 10 11v10M8 15h24c9 0 13 6 13 14"/><path d="M5 18v-3M42 39v3"/></svg>',
+  dropper:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M24 5c5 0 8 4 8 9v15c0 6-4 10-8 10s-8-4-8-10V14c0-5 3-9 8-9z"/><path d="M24 39v4M21 9h6M19 17h10M18 25h12"/></svg>',
   trough:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h34v19c0 3-3 5-6 5H13c-3 0-6-2-6-5V18z"/><path d="M10 27c4-3 8 3 12 0s8 3 12 0 4 1 7 0M7 18h34"/></svg>',
   spoon:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M28 6l8 8M28 6l-4 4 8 8 4-4M24 10L15 35"/><path d="M8 35h14c0 4-3 8-7 8s-7-4-7-8z"/></svg>',
   cylinder:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h14M18 8v31c0 2 3 3 6 3s6-1 6-3V8M15 8h18M19 17h10M19 22h10M19 27h10M19 32h10"/></svg>',
@@ -1664,6 +1696,7 @@ function makeBeaker(i){
     temp:25, heatKJ:0, heating:false, heatManual:false, heatLamp:false,
     fizz:0, spawnAcc:0, amp:0, bubbles:[], splashes:[], solidPos:{},
     surfY:206, history:new Set(), seen:new Set(),
+    steam:false, crystals:0, evapDone:false, lastVolUI:0,
     mirror:false, odor:'', lastRx:0,
     vis:{color:[198,226,238], alpha:0, targetColor:[198,226,238], targetAlpha:0},
     dpr:1, ctx:null, canvas:null, card:null
@@ -1675,7 +1708,8 @@ const state = {
   tasks:Object.fromEntries(TASKS.map(t=>[t.id,false])),
   log:[], doseScale:1, shelfCat:'全部', shelfQ:'',
   shelfTab:'reagent', activeEquip:null, selectedApp:null,
-  apparatus:[], appSeq:0, tubeDrag:null, tubeHover:null
+  apparatus:[], appSeq:0, tubeDrag:null, tubeHover:null, pourFrom:null,
+  gasFlowSeen:false, usedDropper:false
 };
 
 /* ---------- 基础工具 ---------- */
@@ -1739,8 +1773,8 @@ function pHof(b){
     return q + h - Kw/h - Cac*ah - Cph*ph + Cn*nf - Cc*(a1+2*a2);
   }
   let lo=1e-14, hi=100;
-  if(f(lo)>0 && f(hi)>0) return 0;
-  if(f(lo)<0 && f(hi)<0) return 14;
+  if(f(lo)>0 && f(hi)>0) return 14;
+  if(f(lo)<0 && f(hi)<0) return 0;
   for(let k=0;k<90;k++){
     const m=Math.sqrt(lo*hi);
     if(f(m)>0) hi=m; else lo=m;
@@ -1869,6 +1903,8 @@ function describeBeaker(b){
     precipNames.push(PRECIP_META[id]?.name||id);
   }
   if(precipNames.length) parts.push([...new Set(precipNames)].slice(0,2).join('、'));
+  if(b.crystals>0.15) parts.push('有晶体析出');
+  if(b.steam) parts.push('水汽逸出');
   if(b.odor) parts.push(b.odor);
   if(b.heatLamp) parts.push('酒精灯加热');
   else if(b.heating) parts.push('加热中');
@@ -2016,8 +2052,55 @@ function drawSolids(ctx, b, now){
   }
 }
 
-function drawBeaker(b, now){
-  const ctx=b.ctx;
+function drawCrystals(ctx, b, now){
+  if(!b.crystals || b.crystals<=0.05) return;
+  const n=3+Math.round(b.crystals*9);
+  ctx.save();
+  for(let i=0;i<n;i++){
+    const seed=Math.sin(i*91.7+3.1)*0.5+0.5;
+    const seed2=Math.sin(i*47.3+7.7)*0.5+0.5;
+    const x=IX+9+seed*(IW-18);
+    const y=IB-2-seed2*(8+b.crystals*9);
+    const s=(1.3+seed2*2.3)*(0.65+b.crystals*0.65);
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate((seed-0.5)*1.5);
+    ctx.beginPath();
+    ctx.moveTo(0,-s);
+    ctx.lineTo(s*0.7,0);
+    ctx.lineTo(0,s*0.75);
+    ctx.lineTo(-s*0.62,0);
+    ctx.closePath();
+    ctx.fillStyle='rgba(224,242,255,.76)';
+    ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.70)';
+    ctx.lineWidth=.55;
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawSteam(ctx, b, now){
+  if(!b.steam || b.vol<=0.4) return;
+  const surf=b.surfY||IB;
+  ctx.save();
+  ctx.lineCap='round';
+  for(let i=0;i<3;i++){
+    const sway=Math.sin(now*0.0017+i*1.7)*4.2;
+    const x=IX+IW*(0.34+i*0.14)+sway;
+    const y0=surf-5-i*2;
+    ctx.beginPath();
+    ctx.moveTo(x,y0);
+    ctx.bezierCurveTo(x-4,y0-10,x+5,y0-19,x+1+sway*.25,y0-31);
+    ctx.strokeStyle='rgba(236,250,255,'+(0.16+i*0.035)+')';
+    ctx.lineWidth=1.25+i*.22;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawBeaker(b, now){  const ctx=b.ctx;
   if(!ctx) return;
   ctx.setTransform(b.dpr,0,0,b.dpr,0,0);
   ctx.clearRect(0,0,CW,CH);
@@ -2165,6 +2248,7 @@ function drawBeaker(b, now){
     }
 
     drawSolids(ctx, b, now);
+    drawCrystals(ctx, b, now);
 
     for(let i=0;i<b.bubbles.length;i++){
       const bu=b.bubbles[i];
@@ -2200,6 +2284,7 @@ function drawBeaker(b, now){
       ctx.globalAlpha=1;
     }
 
+    drawSteam(ctx, b, now);
     ctx.restore();
   } else {
     if(Object.keys(b.solids).length===0){
@@ -2214,6 +2299,7 @@ function drawBeaker(b, now){
       ctx.save();
       bodyPath(ctx); ctx.clip();
       drawSolids(ctx, b, now);
+    drawCrystals(ctx, b, now);
       ctx.restore();
     }
   }
@@ -2256,6 +2342,7 @@ function drawBeaker(b, now){
    ============================================================ */
 function stepBeaker(b, now, dt){
   const wasTemp=b.temp;
+  const wasVol=b.vol;
   if(b.heating){
     b.temp=Math.min(95, b.temp + dt*10);
     if(now-(b.lastRx||0)>480){
@@ -2275,10 +2362,48 @@ function stepBeaker(b, now, dt){
   }else if(b.temp>25.01){
     b.temp=Math.max(25, b.temp - dt*1.8);
   }
-  if(Math.abs(b.temp-wasTemp)>0.05 && now-(b.lastTempUI||0)>260){
-    b.lastTempUI=now;
-    updateCard(b);
-    if(state.selected===b.id) renderInfo();
+
+  if(b.heating && b.vol>0.01 && b.temp>58){
+    const rate=(0.55+Math.max(0,b.temp-60)*0.05)*dt;
+    const hasSolutes=(sumObj(b.aq)+sumObj(b.solids)+sumObj(b.precip))>0.002;
+    const nv=b.vol-rate;
+    if(nv<=0.45){
+      if(hasSolutes){
+        b.vol=0.4;
+        b.crystals=Math.max(b.crystals,0.72);
+        if(!b.evapDone){
+          b.evapDone=true;
+          log(b, '溶液已接近蒸干，杯底析出晶体', '', 'hi');
+          toast('烧杯 '+b.name+' 出现晶体');
+          checkTasks();
+        }
+      }else{
+        b.vol=0;
+        b.aq={};
+        b.water=false;
+        b.crystals=0;
+        if(!b.evapDone){
+          b.evapDone=true;
+          log(b, '水已蒸干，烧杯恢复空杯', '', 'sys');
+        }
+      }
+    }else{
+      b.vol=nv;
+      if(nv<12 && hasSolutes && b.crystals<0.2){
+        b.crystals=0.35;
+        log(b, '水分蒸发，溶液浓缩并开始析出晶体', '', 'hi');
+        checkTasks();
+      }
+    }
+  }
+  b.steam=!!(b.heating && b.vol>0.4 && b.temp>68);
+  if(Math.abs(b.temp-wasTemp)>0.05 || Math.abs(b.vol-wasVol)>0.06 || b.steam){
+    if(now-(b.lastTempUI||0)>260){
+      b.lastTempUI=now;
+      if(Math.abs(b.vol-wasVol)>0.06) updateAppearance(b);
+      updateCard(b);
+      if(state.selected===b.id) renderInfo();
+    }
   }
 
   const frac=Math.min(1, b.vol/MAX_VOL);
@@ -2345,6 +2470,7 @@ function frame(ts){
   const dt=Math.min(0.05, (ts-lastTs)/1000);
   lastTs=ts;
   for(let i=0;i<state.beakers.length;i++) stepBeaker(state.beakers[i], ts, dt);
+  stepTubeFlow(dt);
   for(let i=0;i<state.apparatus.length;i++){
     if(state.apparatus[i].kind==='dish') stepDish(state.apparatus[i], dt, ts);
   }
@@ -2416,18 +2542,19 @@ function applyHeat(b){
   }
 }
 
-function addReagentTo(index, reagentId){
+function addReagentTo(index, reagentId, amountOverride){
   const b=state.beakers[index];
   const r=REAGENT_BY_ID[reagentId];
   if(!b || !r) return;
 
   if(r.kind==='liquid'){
-    const dose = r.fixed ? r.dose : +(r.dose*state.doseScale).toFixed(1);
+    const dose = amountOverride!=null ? amountOverride : (r.fixed ? r.dose : +(r.dose*state.doseScale).toFixed(1));
     if(b.vol + dose > MAX_VOL){
       toast('烧杯 '+b.name+' 已接近满杯');
       return;
     }
     b.vol += dose;
+    b.crystals=0; b.evapDone=false; b.steam=false;
     if(r.kind==='liquid' && r.id!=='ethanol' && r.id!=='ch3cooh' && r.id!=='acetaldehyde') b.water=true;
     if(r.aq){
       const f=dose/r.dose;
@@ -2489,6 +2616,8 @@ function emptyBeaker(b){
   b.temp=25; b.heatKJ=0; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
   b.solidPos={}; b.history=new Set(); b.seen=new Set();
   b.mirror=false; b.odor=''; b.lastRx=0;
+  b.steam=false; b.crystals=0; b.evapDone=false;
+  if(state.pourFrom===b.id) clearPourMode(true);
   b.vis.color=[200,228,238]; b.vis.alpha=0;
   b.vis.targetColor=[200,228,238]; b.vis.targetAlpha=0;
   syncHeatBtn(b);
@@ -2528,6 +2657,95 @@ function toggleHeat(b){
   updateCard(b);
   if(state.selected===b.id) renderInfo();
   toast(b.heatManual?('烧杯 '+b.name+' 开始加热'):(b.heatLamp?('已停止电热，酒精灯仍在加热'):('烧杯 '+b.name+' 停止加热')));
+}
+
+/* 倾倒：选好源烧杯后，点击另一只烧杯，把最多 20 mL 溶液连同溶质一起转移。 */
+function refreshPourClasses(){
+  const cards=document.querySelectorAll('.beaker-card');
+  for(let i=0;i<cards.length;i++){
+    const card=cards[i];
+    const idx=Number(card.dataset.idx);
+    card.classList.toggle('pour-source', state.pourFrom===idx);
+    card.classList.toggle('pour-target', state.pourFrom!==null && state.pourFrom!==idx);
+    const btn=card.querySelector('[data-act="pour"]');
+    if(btn){
+      btn.classList.toggle('on', state.pourFrom===idx);
+      btn.textContent=state.pourFrom===idx?'取消倾倒':(state.pourFrom!==null?'倒入这里':'倾倒');
+    }
+  }
+}
+function clearPourMode(silent){
+  if(state.pourFrom===null) return;
+  state.pourFrom=null;
+  refreshPourClasses();
+  if(!silent) toast('已取消倾倒');
+}
+function setPourMode(i){
+  if(state.pourFrom===i){ clearPourMode(); return; }
+  if(state.beakers[i] && state.beakers[i].vol<=0.4){ toast('烧杯 '+state.beakers[i].name+' 里没有可倒的溶液'); return; }
+  state.pourFrom=i;
+  refreshPourClasses();
+  toast('选择目标烧杯：把烧杯 '+state.beakers[i].name+' 的溶液倒进去');
+}
+function pourBeaker(from,dst){
+  const src=state.beakers[from], b=state.beakers[dst];
+  if(!src || !b || from===dst){ clearPourMode(true); return; }
+  if(src.vol<=0.4){ toast('烧杯 '+src.name+' 里没有可倒的溶液'); clearPourMode(true); return; }
+  const room=Math.max(0,MAX_VOL-b.vol);
+  if(room<=0.4){ toast('烧杯 '+b.name+' 已满，倒不进去了'); clearPourMode(true); return; }
+  const amount=Math.min(20,src.vol,room);
+  if(amount<=0.4){ clearPourMode(true); return; }
+  const f=Math.min(1,amount/src.vol);
+  const oldSrcVol=src.vol, oldDstVol=b.vol, oldDstTemp=b.temp;
+
+  ['aq','solids','precip'].forEach(function(bucket){
+    for(const key in src[bucket]){
+      const move=src[bucket][key]*f;
+      if(move<=EPS) continue;
+      b[bucket][key]=(b[bucket][key]||0)+move;
+      src[bucket][key]=Math.max(0,src[bucket][key]-move);
+      if(src[bucket][key]<=EPS) delete src[bucket][key];
+    }
+  });
+  for(const key in src.solids){
+    if(!b.solidPos[key]) b.solidPos[key]=src.solidPos[key]?Object.assign({},src.solidPos[key]):{x:0.30+Math.random()*0.40,rot:(Math.random()-0.5)*0.9};
+  }
+  for(const key in src.ind){
+    const move=(src.ind[key]||0)*f;
+    if(move<=EPS) continue;
+    b.ind[key]=(b.ind[key]||0)+move;
+    src.ind[key]=Math.max(0,src.ind[key]-move);
+  }
+  if(src.crystals>0.02){
+    b.crystals=Math.max(b.crystals,src.crystals*f);
+    src.crystals=Math.max(0,src.crystals*(1-f));
+  }
+
+  src.vol=Math.max(0,src.vol-amount);
+  b.vol=Math.min(MAX_VOL,b.vol+amount);
+  b.water=b.water||src.water;
+  b.temp=oldDstVol+amount>0.1 ? ((oldDstTemp*oldDstVol)+(src.temp*amount))/(oldDstVol+amount) : src.temp;
+  if(src.vol<=0.05){
+    src.vol=0; src.aq={}; src.solids={}; src.precip={}; src.gas={}; src.water=false;
+    src.ind={litmus:0,phenol:0,starch:0}; src.mirror=false; src.crystals=0; src.steam=false; src.temp=25;
+  }
+
+  const ev=new Set();
+  react(b, ev);
+  checkSpecials(b, ev);
+  logEvents(b, ev);
+  applyHeat(b);
+  ev.forEach(function(k){ b.history.add(k); state.history.add(k); });
+  updateAppearance(src);
+  updateAppearance(b);
+  updateCard(src);
+  updateCard(b);
+  if(state.selected===from || state.selected===dst) renderInfo();
+  log(null, '倾倒：烧杯 '+src.name+' → 烧杯 '+b.name+'，'+amount.toFixed(1)+' mL', '', 'add');
+  toast('倾倒入烧杯 '+b.name+' · '+amount.toFixed(1)+' mL');
+  clearPourMode(true);
+  checkTasks();
+  updateLampHeating();
 }
 
 /* ============================================================
@@ -2729,6 +2947,7 @@ function makeApp(kind,x,y,extra){
     uid:'ap'+(++state.appSeq), kind:kind,
     x:Math.max(4,Math.min(96,x||50)), y:Math.max(8,Math.min(94,y||80)),
     lit:false, lid:false, water:false, vol:0, sample:null, gas:null, reading:'', hot:false, residue:false, steam:false, lastDishUI:0,
+    flowing:false, gasLogFor:null,
     parentUid:null, assemblyRule:'', tubeA:null, tubeB:null, freeA:null, freeB:null
   }, extra||{});
 }
@@ -2951,7 +3170,7 @@ function renderTubeLayer(){
     const route=tubeRoute(a,ports);
     const title=tubeTitle(a,ports);
     const wrap=document.createElement('div');
-    wrap.className='tube-link';
+    wrap.className='tube-link'+(a.flowing?' flowing':'');
     wrap.dataset.uid=a.uid;
     const badgeY=Math.max(7,route.midY-2.4);
     wrap.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
@@ -3319,6 +3538,8 @@ function apparatusInner(a){
         '<path class="shine" d="M10 12h41c13 0 21 8 21 21"/>'+
         '<path class="glass" d="M7 17v-5M67 49v5"/>'+
         '</svg>';
+    case 'dropper':
+      return '<div class="dropper-bulb"></div><div class="dropper-stem"></div><i class="dropper-drop"></i>';
     case 'trough':
       return '<div class="trough-body"><i class="trough-water" style="height:'+(a.water?64:0)+'%"></i></div>';
     case 'spoon':
@@ -3549,6 +3770,86 @@ function collectGas(a){
   toast('集气瓶收集到 '+gasLabel(id));
 }
 
+function refreshGasJarDOM(jar){
+  const el=document.querySelector('.apparatus[data-uid="'+jar.uid+'"]');
+  if(!el) return;
+  const gas=el.querySelector('.gasjar-gas');
+  if(gas){
+    if(jar.gas){
+      const h=Math.max(14,Math.min(70,28+jar.gas.amount*1600));
+      gas.style.height=h+'%';
+      gas.style.background=gasColor(jar.gas.id);
+    }else{
+      gas.style.height='0%';
+    }
+  }
+  const read=el.querySelector('.gasjar-read');
+  if(read){
+    if(jar.gas) read.textContent=gasLabel(jar.gas.id)+' · '+(jar.gas.amount*1000).toFixed(0)+' mmol';
+    else read.textContent='空瓶';
+  }
+}
+
+let tubeFlowAcc=0;
+function stepTubeFlow(dt){
+  tubeFlowAcc+=dt;
+  if(tubeFlowAcc<0.18) return;
+  const flowDt=tubeFlowAcc;
+  tubeFlowAcc=0;
+  let needRender=false;
+  state.apparatus.forEach(function(a){
+    if(a.kind!=='delivery'){
+      if(a.flowing){ a.flowing=false; const el=document.querySelector('.tube-link[data-uid="'+a.uid+'"]'); if(el) el.classList.remove('flowing'); }
+      return;
+    }
+    const endA=appByUid(a.tubeA), endB=appByUid(a.tubeB);
+    const jar=(endA && endA.kind==='gasjar')?endA:((endB && endB.kind==='gasjar')?endB:null);
+    const b=beakerByUid(a.tubeA)||beakerByUid(a.tubeB);
+    const linkEl=document.querySelector('.tube-link[data-uid="'+a.uid+'"]');
+    if(!jar || !b || b.vol<=0){
+      a.flowing=false;
+      if(linkEl) linkEl.classList.remove('flowing');
+      return;
+    }
+    const ids=Object.keys(b.gas).filter(function(k){ return b.gas[k]>1e-4; });
+    if(!ids.length){
+      a.flowing=false;
+      if(linkEl) linkEl.classList.remove('flowing');
+      return;
+    }
+    ids.sort(function(x,y){ return b.gas[y]-b.gas[x]; });
+    const id=ids[0];
+    if(jar.gas && jar.gas.id!==id){
+      a.flowing=false;
+      if(linkEl) linkEl.classList.remove('flowing');
+      return;
+    }
+    const room=0.08-(jar.gas?jar.gas.amount:0);
+    if(room<=1e-4){
+      a.flowing=false;
+      if(linkEl) linkEl.classList.remove('flowing');
+      return;
+    }
+    const amount=Math.min(b.gas[id],room,0.0022*flowDt);
+    if(amount<=1e-6) return;
+    if(!state.gasFlowSeen){ state.gasFlowSeen=true; checkTasks(); }
+    const hadGas=!!jar.gas;
+    decM(b.gas,id,amount);
+    if((b.gas[id]||0)<=1e-4) delete b.gas[id];
+    if(!jar.gas) jar.gas={id:id,amount:0};
+    jar.gas.amount+=amount;
+    a.flowing=true;
+    if(linkEl) linkEl.classList.add('flowing');
+    if(!a.gasLogFor || a.gasLogFor!==id){
+      a.gasLogFor=id;
+      log(null,'导管连续导气：'+gasLabel(id)+' 从烧杯 '+b.name+' 进入集气瓶','','flow');
+    }
+    if(!hadGas) needRender=true;
+    refreshGasJarDOM(jar);
+  });
+  if(needRender) renderApparatus();
+}
+
 function interactApp(a){
   state.selectedApp=a.uid;
   const def=EQUIP_BY_ID[a.kind];
@@ -3579,6 +3880,25 @@ function interactApp(a){
     return;
   }
   if(a.kind==='gasjar'){ collectGas(a); return; }
+  if(a.kind==='dropper'){
+    const b=state.beakers[state.selected];
+    const r=state.active?REAGENT_BY_ID[state.active]:null;
+    if(!b || !r || r.kind!=='liquid'){
+      toast('先在试剂架点选一种液体，再点胶头滴管');
+      return;
+    }
+    state.usedDropper=true;
+    addReagentTo(state.selected, state.active, 1);
+    const dropEl=document.querySelector('.apparatus[data-uid="'+a.uid+'"]');
+    if(dropEl){
+      dropEl.classList.remove('dropping');
+      void dropEl.offsetWidth;
+      dropEl.classList.add('dropping');
+      setTimeout(function(){ dropEl.classList.remove('dropping'); }, 620);
+    }
+    toast('胶头滴管滴加 1 mL · '+r.name);
+    return;
+  }
   if(a.kind==='delivery'){
     if(a.tubeA || a.tubeB){
       log(null,'导管连接：'+tubeTitle(a),'','sys');
@@ -3760,8 +4080,10 @@ function buildBeakers(){
     card.innerHTML =
       '<div class="b-head"><span class="tag"><span class="b-grip">⠿</span>烧杯 <b>'+b.name+'</b></span><span class="b-temp" id="btemp-'+i+'">25.0 °C</span></div>'+
       '<canvas></canvas>'+
+      '<div class="b-steam"><i></i><i></i></div>'+
       '<div class="b-meta"><span class="vol" id="bvol-'+i+'">0 mL</span><span id="bph-'+i+'">pH 7.00</span></div>'+
       '<div class="b-actions">'+
+        '<button type="button" data-act="pour">倾倒</button>'+
         '<button type="button" data-act="empty">倒掉</button>'+
         '<button type="button" data-act="clean">清洗</button>'+
         '<button type="button" data-act="heat">加热</button>'+
@@ -3792,6 +4114,11 @@ function buildBeakers(){
       if(card._dragged){ card._dragged=false; e.stopPropagation(); return; }
       if(e.target.closest('button')) return;
       e.stopPropagation();
+      if(state.pourFrom!==null){
+        if(i===state.pourFrom) clearPourMode();
+        else pourBeaker(state.pourFrom, i);
+        return;
+      }
       if(state.activeEquip) return;
       if(state.active){
         addReagentTo(i, state.active);
@@ -3877,7 +4204,11 @@ function buildBeakers(){
       btns[k].addEventListener('click', function(e){
         e.stopPropagation();
         const act=btns[k].getAttribute('data-act');
-        if(act==='empty') emptyBeaker(b);
+        if(act==='pour'){
+          if(state.pourFrom!==null && state.pourFrom!==i) pourBeaker(state.pourFrom,i);
+          else setPourMode(i);
+        }
+        else if(act==='empty') emptyBeaker(b);
         else if(act==='clean'){
           emptyBeaker(b);
           b.temp=25;
@@ -3890,6 +4221,7 @@ function buildBeakers(){
 
     wrap.appendChild(card);
   }
+  refreshPourClasses();
   updateLampHeating();
 }
 
@@ -3960,16 +4292,22 @@ function updateCard(b){
   const vol=$('bvol-'+b.id);
   const ph=$('bph-'+b.id);
   const tp=$('btemp-'+b.id);
-  if(vol) vol.textContent=b.vol+' mL';
+  if(vol) vol.textContent=volText(b.vol);
   if(ph) ph.textContent='pH '+pHof(b).toFixed(2);
   if(tp) tp.textContent=b.temp.toFixed(1)+' °C';
+  if(b.card) b.card.dataset.steam=b.steam?'true':'false';
+}
+function volText(v){
+  if(v<=0.05) return '0 mL';
+  if(v<10 && Math.abs(v-Math.round(v))>0.04) return v.toFixed(1)+' mL';
+  return Math.round(v)+' mL';
 }
 
 function renderInfo(){
   const b=state.beakers[state.selected];
   if(!b) return;
   $('infoWho').textContent='BEAKER '+b.name;
-  $('iVol').textContent=b.vol+' mL';
+  $('iVol').textContent=volText(b.vol);
   $('iTemp').textContent=b.temp.toFixed(1)+' °C';
   $('iPh').textContent=pHof(b).toFixed(2);
   $('iState').textContent=describeBeaker(b);
@@ -4019,6 +4357,7 @@ function resetAll(){
     b.temp=25; b.heatKJ=0; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
     b.solidPos={}; b.history=new Set(); b.seen=new Set();
     b.mirror=false; b.odor=''; b.lastRx=0;
+    b.steam=false; b.crystals=0; b.evapDone=false;
     b.vis.color=[200,228,238]; b.vis.alpha=0;
     b.vis.targetColor=[200,228,238]; b.vis.targetAlpha=0;
     syncHeatBtn(b);
@@ -4038,12 +4377,16 @@ function resetAll(){
   state.active=null;
   state.activeEquip=null;
   state.selectedApp=null;
+  state.pourFrom=null;
+  state.gasFlowSeen=false;
+  state.usedDropper=false;
   const nodes=document.querySelectorAll('.reagent');
   for(let i=0;i<nodes.length;i++) nodes[i].classList.remove('selected');
   const eqs=document.querySelectorAll('.equip');
   for(let i=0;i<eqs.length;i++) eqs[i].classList.remove('selected');
   const cards=document.querySelectorAll('.beaker-card');
   for(let i=0;i<cards.length;i++) cards[i].classList.toggle('selected', i===0);
+  refreshPourClasses();
   resetApparatus();
   resetBeakerLayout();
   renderTasks();
