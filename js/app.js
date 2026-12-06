@@ -204,6 +204,10 @@ const REAGENTS = [
 const __nbNames = new Set(REAGENTS.map(r=>r.name));
 const __nbExtra = (window.__NB_REAGENTS__ || []).filter(r=>!__nbNames.has(r.name));
 REAGENTS.push.apply(REAGENTS, __nbExtra);
+const NB_SOLID_COLOR = {};
+(window.__NB_REAGENTS__ || []).forEach(r=>{
+  if(r.solid && !NB_SOLID_COLOR[r.solid]) NB_SOLID_COLOR[r.solid]=r.color;
+});
 
 const TASKS = [
   {id:'neutral', no:'01', title:'中和反应', desc:'让溶液接近中性（pH 6.5–7.5）',
@@ -868,6 +872,19 @@ function drawSolids(ctx, b, now){
         g.addColorStop(1, 'rgb('+dark[0]+','+dark[1]+','+dark[2]+')');
         ctx.fillStyle=g;
         ctx.beginPath(); ctx.arc(cx+dx, by+dy, rr, 0, Math.PI*2); ctx.fill();
+      }
+    } else {
+      const base=NB_SOLID_COLOR[key]||'#c9c2a8';
+      for(let i=0;i<6;i++){
+        const ang=i*2.3+pos.rot;
+        const dx=Math.cos(ang)*(3+i%3*3.2), dy=Math.sin(ang)*1.5;
+        const rr=1.5+2.2*f;
+        ctx.beginPath();
+        ctx.arc(cx+dx, by+dy-rr*0.35, rr, 0, Math.PI*2);
+        ctx.fillStyle=base;
+        ctx.globalAlpha=.72;
+        ctx.fill();
+        ctx.globalAlpha=1;
       }
     }
   }
@@ -3405,7 +3422,10 @@ function renderInfo(){
     if(b.precip[k]>1e-4 && PRECIP_META[k]) chips.push('<span class="chip p">'+PRECIP_META[k].label+'</span>');
   });
   Object.keys(b.solids).forEach(k=>{
-    if(b.solids[k]>1e-4 && SOLID_META[k]) chips.push('<span class="chip s">'+SOLID_META[k].label+'</span>');
+    if(b.solids[k]>1e-4){
+      const label=(SOLID_META[k]&&SOLID_META[k].label)||(SPECIES[k]&&SPECIES[k].f)||k;
+      chips.push('<span class="chip s">'+label+'</span>');
+    }
   });
   if(b.ind.litmus>0) chips.push('<span class="chip">石蕊</span>');
   if(b.ind.phenol>0) chips.push('<span class="chip">酚酞</span>');

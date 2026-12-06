@@ -148,7 +148,7 @@ def ions_for(name, f, kind):
     if name in ("磷酸", "硼酸"):
         return {f: 0.02}, ""
     if name in ("三氧化硫",):
-        return {"SO3": 0.02}, ""
+        return {}, ""
     if name in ("浓硫酸", "硫酸"):
         return {"H+": 0.08 if name == "浓硫酸" else 0.04, "SO4": 0.04 if name == "浓硫酸" else 0.02}, ""
     if name in ("稀硫酸",):
