@@ -530,6 +530,7 @@ function makeBeaker(i){
     fizz:0, spawnAcc:0, amp:0, bubbles:[], splashes:[], solidPos:{},
     surfY:206, history:new Set(), seen:new Set(),
     steam:false, crystals:0, evapDone:false, lastVolUI:0,
+    broken:false, breakAt:0, breakFlash:0, breakShards:null, dryHeat:0,
     mirror:false, odor:'', lastRx:0,
     vis:{color:[185,225,240], alpha:0, targetColor:[185,225,240], targetAlpha:0},
     dpr:1, ctx:null, canvas:null, card:null
@@ -711,6 +712,7 @@ function updateAppearance(b){
 }
 
 function describeBeaker(b){
+  if(b.broken) return '烧杯已炸裂，玻璃碎片散落，需更换';
   if(b.vol<1) return '空烧杯';
   const parts=[];
   const p=pHof(b);
@@ -946,10 +948,116 @@ function drawSteam(ctx, b, now){
   ctx.restore();
 }
 
+function makeBreakShards(){
+  const out=[];
+  for(let i=0;i<18;i++){
+    out.push({
+      dx:(Math.random()*2-1),
+      dy:(Math.random()*2-1),
+      rot:Math.random()*6.283,
+      spin:(Math.random()*2-1)*2.6,
+      size:Math.random()
+    });
+  }
+  return out;
+}
+
+function drawBrokenBeaker(b, now){
+  const ctx=b.ctx;
+  if(!ctx) return;
+  const cx=BX+BW/2;
+  const shards=b.breakShards || (b.breakShards=makeBreakShards());
+  const age=Math.max(0,(now-(b.breakAt||now))/1000);
+  const flash=Math.max(0,b.breakFlash||0);
+
+  const sg=ctx.createRadialGradient(cx,BB+5,2,cx,BB+5,BW*0.52);
+  sg.addColorStop(0,'rgba(35,65,88,.22)');
+  sg.addColorStop(1,'rgba(35,65,88,0)');
+  ctx.fillStyle=sg;
+  ctx.beginPath(); ctx.ellipse(cx,BB+5,BW*0.50,8,0,0,Math.PI*2); ctx.fill();
+
+  if(flash>0){
+    const fg=ctx.createRadialGradient(cx,BB-20,2,cx,BB-20,BW*0.82);
+    fg.addColorStop(0,'rgba(255,246,190,'+(.62*flash)+')');
+    fg.addColorStop(.28,'rgba(255,156,58,'+(.35*flash)+')');
+    fg.addColorStop(1,'rgba(255,90,30,0)');
+    ctx.fillStyle=fg;
+    ctx.beginPath(); ctx.ellipse(cx,BB-20,BW*.85,72,0,0,Math.PI*2); ctx.fill();
+  }
+
+  /* jagged remnant of the lower wall */
+  ctx.save();
+  bodyPath(ctx); ctx.clip();
+  const brokenG=ctx.createLinearGradient(BX,0,BX+BW,0);
+  brokenG.addColorStop(0,'rgba(190,226,244,.44)');
+  brokenG.addColorStop(.45,'rgba(232,248,255,.24)');
+  brokenG.addColorStop(1,'rgba(168,210,232,.36)');
+  ctx.fillStyle=brokenG;
+  ctx.beginPath();
+  ctx.moveTo(BX,BB);
+  ctx.lineTo(BX,BB-45);
+  ctx.lineTo(BX+17,BB-31);
+  ctx.lineTo(BX+31,BB-47);
+  ctx.lineTo(BX+48,BB-26);
+  ctx.lineTo(BX+67,BB-42);
+  ctx.lineTo(BX+88,BB-28);
+  ctx.lineTo(BX+105,BB-44);
+  ctx.lineTo(BX+BW-18,BB-27);
+  ctx.lineTo(BX+BW,BB-38);
+  ctx.lineTo(BX+BW,BB);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  /* glass slivers thrown across the desk */
+  shards.forEach(function(s,k){
+    const spread=Math.min(1,age*2.2);
+    const x=cx+s.dx*(0.22+spread*1.42)*BW*0.52;
+    const y=BB-12+s.dy*(0.18+spread*1.18)*58+Math.sin(age*8+s.rot)*1.5*(1-spread);
+    const sc=0.75+s.size*0.7;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(s.rot+age*s.spin*(1-spread*.35));
+    ctx.beginPath();
+    ctx.moveTo(0,-8*sc);
+    ctx.lineTo(4.4*sc,2.6*sc);
+    ctx.lineTo(-3.6*sc,4.2*sc);
+    ctx.closePath();
+    const g=ctx.createLinearGradient(-4,0,5,0);
+    g.addColorStop(0,'rgba(238,250,255,.92)');
+    g.addColorStop(.45,'rgba(158,215,239,.58)');
+    g.addColorStop(1,'rgba(64,124,158,.70)');
+    ctx.fillStyle=g; ctx.fill();
+    ctx.strokeStyle='rgba(44,91,124,.62)'; ctx.lineWidth=.8; ctx.stroke();
+    ctx.restore();
+  });
+
+  /* smoke and the broken rim */
+  ctx.save();
+  ctx.globalAlpha=Math.max(0,Math.min(.34,.34-age*.035));
+  for(let i=0;i<5;i++){
+    const sx=cx-34+i*17+Math.sin(age*1.8+i)*4;
+    const sy=BB-52-i%2*8-age*4;
+    const rr=12+i*2.2+Math.sin(age*2.1+i)*2;
+    ctx.beginPath();
+    ctx.arc(sx,sy,rr,0,Math.PI*2);
+    ctx.fillStyle='rgba(82,108,122,.26)'; ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.font='bold 11px "Segoe UI","PingFang SC",sans-serif';
+  ctx.textAlign='center';
+  ctx.fillStyle='rgba(154,52,38,.86)';
+  ctx.fillText('已炸裂',cx,BB-8);
+  ctx.restore();
+}
+
 function drawBeaker(b, now){  const ctx=b.ctx;
   if(!ctx) return;
   ctx.setTransform(b.dpr,0,0,b.dpr,0,0);
   ctx.clearRect(0,0,CW,CH);
+  if(b.broken){ drawBrokenBeaker(b, now); return; }
 
   const cx=BX+BW/2;
   const sg=ctx.createRadialGradient(cx,BB+5,2,cx,BB+5,BW*0.52);
@@ -1246,11 +1354,73 @@ function drawBeaker(b, now){  const ctx=b.ctx;
 /* ============================================================
    5. 动画步进
    ============================================================ */
+function flashBlast(){
+  const el=$('blastFlash');
+  if(!el) return;
+  el.classList.remove('on');
+  el.style.animation='none';
+  el.style.transition='none';
+  el.style.opacity='1';
+  void el.offsetWidth;
+  requestAnimationFrame(function(){
+    el.style.transition='opacity .58s ease-out';
+    el.style.opacity='0';
+  });
+  clearTimeout(flashBlast._t);
+  flashBlast._t=setTimeout(function(){
+    el.style.transition='none';
+    el.style.opacity='0';
+  }, 680);
+}
+
+function explodeBeaker(b, reason){
+  if(!b || b.broken) return;
+  b.broken=true;
+  b.breakAt=performance.now();
+  b.breakFlash=1;
+  b.breakShards=makeBreakShards();
+  b.dryHeat=0;
+  b.heating=false; b.heatManual=false; b.heatLamp=false; b.heatKJ=0;
+  b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false;
+  b.ind={litmus:0,phenol:0,starch:0}; b.solidPos={};
+  b.temp=25; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
+  b.steam=false; b.crystals=0; b.evapDone=false; b.mirror=false; b.odor='';
+  b.history=new Set(); b.seen=new Set();
+  if(b.card){
+    b.card.classList.remove('heating','danger');
+    b.card.classList.add('exploded','broken');
+  }
+  syncHeatBtn(b);
+  updateCard(b);
+  if(state.selected===b.id) renderInfo();
+  updateLampHeating();
+  log(b, '⚠ '+reason+'，烧杯 '+b.name+' 炸裂，玻璃碎片散落', '', 'danger');
+  toast('烧杯 '+b.name+' 炸裂了！先清洗或更换烧杯');
+  flashBlast();
+  document.body.classList.add('lab-shake');
+  setTimeout(function(){ document.body.classList.remove('lab-shake'); }, 620);
+}
+
 function stepBeaker(b, now, dt){
+  if(b.broken){
+    b.breakFlash=Math.max(0, b.breakFlash-dt*1.9);
+    drawBeaker(b, now);
+    return;
+  }
   const wasTemp=b.temp;
   const wasVol=b.vol;
   if(b.heating){
-    b.temp=Math.min(95, b.temp + dt*10);
+    const heatRate=b.vol<=0.05 ? 16 : 10;
+    b.temp=Math.min(95, b.temp + dt*heatRate);
+    if(b.vol<=0.05){
+      b.dryHeat=(b.dryHeat||0)+dt;
+      if(b.dryHeat>0.65 && b.temp>=88){
+        explodeBeaker(b, '空烧导致玻璃过热');
+        return;
+      }
+    }else{
+      b.dryHeat=0;
+    }
     if(now-(b.lastRx||0)>480){
       b.lastRx=now;
       const ev=new Set();
@@ -1454,6 +1624,10 @@ function addReagentTo(index, reagentId, amountOverride){
   const b=state.beakers[index];
   const r=REAGENT_BY_ID[reagentId];
   if(!b || !r) return;
+  if(b.broken){
+    toast('烧杯 '+b.name+' 已炸裂，先清洗或更换');
+    return;
+  }
 
   if(r.kind==='liquid'){
     const dose = amountOverride!=null ? amountOverride : (r.fixed ? r.dose : +(r.dose*state.doseScale).toFixed(1));
@@ -1528,17 +1702,20 @@ function hexToRgb(hex){
 }
 
 function emptyBeaker(b){
+  const wasBroken=!!b.broken;
   b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false;
   b.ind={litmus:0,phenol:0,starch:0};
   b.temp=25; b.heatKJ=0; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
   b.solidPos={}; b.history=new Set(); b.seen=new Set();
   b.mirror=false; b.odor=''; b.lastRx=0;
   b.steam=false; b.crystals=0; b.evapDone=false;
+  b.broken=false; b.breakAt=0; b.breakFlash=0; b.breakShards=null; b.dryHeat=0;
+  if(b.card) b.card.classList.remove('exploded','broken','danger');
   if(state.pourFrom===b.id) clearPourMode(true);
   b.vis.color=[185,225,240]; b.vis.alpha=0;
   b.vis.targetColor=[185,225,240]; b.vis.targetAlpha=0;
   syncHeatBtn(b);
-  log(b, '倒掉溶液，烧杯已清空', '', 'sys');
+  log(b, wasBroken?'更换炸裂的烧杯，换上干净烧杯':'倒掉溶液，烧杯已清空', '', 'sys');
   updateCard(b);
   if(state.selected===b.id) renderInfo();
   updateLampHeating();
@@ -1551,25 +1728,42 @@ function syncHeatBtn(b){
   const btn=b.card.querySelector('[data-act="heat"]');
   if(!btn) return;
   btn.classList.toggle('on', !!b.heating);
+  if(b.broken){
+    btn.textContent='更换烧杯';
+    return;
+  }
   btn.textContent = b.heatManual ? '停止加热' : (b.heatLamp ? '移开酒精灯' : '加热');
 }
 
 function toggleHeat(b){
+  if(b.broken){
+    toast('烧杯 '+b.name+' 已炸裂，先清洗或更换');
+    return;
+  }
   if(b.heating && !b.heatManual && b.heatLamp){
     state.apparatus.forEach(function(a){ if(a.kind==='lamp') a.lit=false; });
     renderApparatus();
     updateLampHeating();
+    b.dryHeat=0;
     log(null, '熄灭酒精灯，停止加热', '', 'sys');
     toast('已熄灭酒精灯');
     return;
   }
   if(!b.heating && b.vol<=0){
-    toast('烧杯 '+b.name+' 是空的，先加些液体');
+    b.heatManual=true;
+    b.heating=true;
+    b.lastRx=0;
+    b.dryHeat=0;
+    syncHeatBtn(b);
+    updateCard(b);
+    if(state.selected===b.id) renderInfo();
+    toast('⚠ 空烧警告：烧杯 '+b.name+' 没有液体，继续加热会炸裂');
     return;
   }
   b.heatManual=!b.heatManual;
   b.heating=!!(b.heatManual||b.heatLamp);
   if(b.heating) b.lastRx=0;
+  else b.dryHeat=0;
   syncHeatBtn(b);
   updateCard(b);
   if(state.selected===b.id) renderInfo();
@@ -1599,6 +1793,7 @@ function clearPourMode(silent){
 }
 function setPourMode(i){
   if(state.pourFrom===i){ clearPourMode(); return; }
+  if(state.beakers[i] && state.beakers[i].broken){ toast('烧杯 '+state.beakers[i].name+' 已炸裂，不能倾倒'); return; }
   if(state.beakers[i] && state.beakers[i].vol<=0.4){ toast('烧杯 '+state.beakers[i].name+' 里没有可倒的溶液'); return; }
   state.pourFrom=i;
   refreshPourClasses();
@@ -1607,6 +1802,7 @@ function setPourMode(i){
 function pourBeaker(from,dst){
   const src=state.beakers[from], b=state.beakers[dst];
   if(!src || !b || from===dst){ clearPourMode(true); return; }
+  if(src.broken || b.broken){ toast('炸裂的烧杯不能倾倒，先清洗或更换'); clearPourMode(true); return; }
   if(src.vol<=0.4){ toast('烧杯 '+src.name+' 里没有可倒的溶液'); clearPourMode(true); return; }
   const room=Math.max(0,MAX_VOL-b.vol);
   if(room<=0.4){ toast('烧杯 '+b.name+' 已满，倒不进去了'); clearPourMode(true); return; }
@@ -3301,7 +3497,7 @@ function buildBeakers(){
           updateCard(b);
           if(state.selected===i) renderInfo();
         }
-        else if(act==='heat') toggleHeat(b);
+        else if(act==='heat'){ if(b.broken) emptyBeaker(b); else toggleHeat(b); }
       });
     }
 
@@ -3380,10 +3576,20 @@ function updateCard(b){
   const vol=$('bvol-'+b.id);
   const ph=$('bph-'+b.id);
   const tp=$('btemp-'+b.id);
-  if(vol) vol.textContent=volText(b.vol);
-  if(ph) ph.textContent='pH '+pHof(b).toFixed(2);
-  if(tp) tp.textContent=b.temp.toFixed(1)+' °C';
-  if(b.card) b.card.dataset.steam=b.steam?'true':'false';
+  if(b.broken){
+    if(vol) vol.textContent='已炸裂';
+    if(ph) ph.textContent='—';
+    if(tp) tp.textContent='已炸裂';
+  }else{
+    if(vol) vol.textContent=volText(b.vol);
+    if(ph) ph.textContent='pH '+pHof(b).toFixed(2);
+    if(tp) tp.textContent=b.temp.toFixed(1)+' °C';
+  }
+  if(b.card){
+    b.card.dataset.steam=b.steam?'true':'false';
+    b.card.dataset.broken=b.broken?'true':'false';
+    b.card.classList.toggle('danger', !b.broken && !!b.heating && b.vol<=6);
+  }
 }
 function volText(v){
   if(v<=0.05) return '0 mL';
@@ -3426,6 +3632,19 @@ function renderInfo(){
   const b=state.beakers[state.selected];
   if(!b) return;
   const box=$('iControls');
+  if(b.broken){
+    if(box){
+      box.innerHTML='<button class="btn heat-btn" type="button" data-app-act="beaker-replace">更换烧杯</button>';
+      box.classList.add('active');
+    }
+    $('infoWho').textContent='BEAKER '+b.name;
+    $('iVol').textContent='—';
+    $('iTemp').textContent='—';
+    $('iPh').textContent='—';
+    $('iState').textContent=describeBeaker(b);
+    $('iChips').innerHTML='<span class="chip danger">已炸裂</span><span class="chip">玻璃碎片</span>';
+    return;
+  }
   if(box){ box.innerHTML=''; box.classList.remove('active'); }
   $('infoWho').textContent='BEAKER '+b.name;
   $('iVol').textContent=volText(b.vol);
@@ -3452,6 +3671,7 @@ function renderInfo(){
   if(b.ind.phenol>0) chips.push('<span class="chip">酚酞</span>');
   if(b.ind.starch>0) chips.push('<span class="chip">淀粉</span>');
   if(b.mirror) chips.push('<span class="chip p">银镜</span>');
+  if(b.heating && b.vol<=6) chips.push('<span class="chip danger">空烧危险</span>');
   if(b.heatLamp) chips.push('<span class="chip p">酒精灯加热</span>');
   else if(b.heating) chips.push('<span class="chip p">加热中</span>');
   Object.keys(b.gas).forEach(k=>{
@@ -3482,6 +3702,8 @@ function resetAll(){
     b.solidPos={}; b.history=new Set(); b.seen=new Set();
     b.mirror=false; b.odor=''; b.lastRx=0;
     b.steam=false; b.crystals=0; b.evapDone=false;
+    b.broken=false; b.breakAt=0; b.breakFlash=0; b.breakShards=null; b.dryHeat=0;
+    if(b.card) b.card.classList.remove('exploded','broken','danger');
     b.vis.color=[185,225,240]; b.vis.alpha=0;
     b.vis.targetColor=[185,225,240]; b.vis.targetAlpha=0;
     syncHeatBtn(b);
@@ -3596,9 +3818,14 @@ function init(){
   $('iControls').addEventListener('click', function(e){
     const btn=e.target.closest('[data-app-act]');
     if(!btn) return;
+    const act=btn.getAttribute('data-app-act');
+    if(act==='beaker-replace'){
+      const b=state.beakers[state.selected];
+      if(b) emptyBeaker(b);
+      return;
+    }
     const a=state.apparatus.find(function(x){ return x.uid===state.selectedApp; });
     if(!a) return;
-    const act=btn.getAttribute('data-app-act');
     if(act==='heat') toggleAppHeat(a);
     else if(act==='sample') sampleVessel(a, a.kind==='tube'?5:10);
     else if(act==='empty') emptyVessel(a);
@@ -3641,6 +3868,7 @@ window.__lab={
   empty:function(i){ emptyBeaker(state.beakers[i]); },
   reset:resetAll,
   heat:function(i){ toggleHeat(state.beakers[i]); },
+  explode:function(i){ explodeBeaker(state.beakers[i], '手动触发'); },
   dose:function(s){ state.doseScale=s; },
   pH:function(i){ return pHof(state.beakers[i]); },
   react:react,

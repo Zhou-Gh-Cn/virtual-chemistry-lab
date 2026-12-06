@@ -518,3 +518,26 @@ body.stage3d-ready.stage3d-off #desk .desk-mat{display:block}
   .stage3d-actions b{display:none}
   .stage3d-actions button{font-size:9px;padding:4px 7px}
 }
+
+/* ---------- beaker failure ---------- */
+.beaker-card.danger{border-color:rgba(255,86,64,.58)!important;background:rgba(255,70,48,.08)!important;box-shadow:0 0 0 1px rgba(255,86,64,.16),0 0 24px rgba(255,66,40,.16)!important;animation:dangerPulse .9s ease-in-out infinite}
+.beaker-card.danger .b-temp{color:#ff6b4a!important;font-weight:700}
+.beaker-card.exploded{animation:beakerJolt .58s cubic-bezier(.2,.9,.3,1) 1}
+.beaker-card.broken{border-color:rgba(190,64,48,.52)!important;background:linear-gradient(180deg,rgba(255,92,64,.10),rgba(28,20,24,.04))!important;box-shadow:inset 0 0 0 1px rgba(255,120,84,.08),0 12px 28px rgba(0,0,0,.22)!important}
+.beaker-card.broken .b-temp{color:#ff7657!important;letter-spacing:.04em}
+.beaker-card.broken .b-meta .vol{color:#ff7657!important}
+.beaker-card.broken canvas{filter:drop-shadow(0 8px 8px rgba(40,10,8,.28))!important}
+body.lab-shake #desk{animation:labShake .52s ease-out 1}
+@keyframes dangerPulse{0%,100%{box-shadow:0 0 0 1px rgba(255,86,64,.14),0 0 18px rgba(255,66,40,.10)}50%{box-shadow:0 0 0 1px rgba(255,86,64,.30),0 0 30px rgba(255,66,40,.24)}}
+@keyframes beakerJolt{0%{transform:translate(0,0) rotate(0)}16%{transform:translate(-4px,1px) rotate(-1.2deg)}32%{transform:translate(5px,-2px) rotate(1.4deg)}48%{transform:translate(-3px,1px) rotate(-.8deg)}66%{transform:translate(2px,0) rotate(.5deg)}100%{transform:translate(0,0) rotate(0)}}
+@keyframes labShake{0%,100%{transform:translate(0,0)}20%{transform:translate(-3px,1px)}40%{transform:translate(3px,-2px)}60%{transform:translate(-2px,1px)}80%{transform:translate(1px,0)}}
+
+body.lab-shake::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;background:radial-gradient(circle at 50% 46%,rgba(255,236,180,.55),rgba(255,112,46,.24) 32%,rgba(255,70,30,0) 70%);animation:explosionFlash .52s ease-out 1}
+@keyframes explosionFlash{0%{opacity:.9}100%{opacity:0}}
+
+#blastFlash{position:fixed;inset:0;pointer-events:none;z-index:9999;opacity:0;background:radial-gradient(circle at 50% 44%,rgba(255,244,190,.72),rgba(255,145,68,.30) 30%,rgba(255,64,28,.12) 56%,rgba(255,64,28,0) 74%)}
+#blastFlash.on{opacity:1;animation:blastFlash .66s ease-out 1}
+@keyframes blastFlash{0%{opacity:0}8%{opacity:1}100%{opacity:0}}
+
+.chip.danger{background:rgba(255,69,58,.12);border-color:rgba(255,69,58,.34);color:#c0392b;font-weight:700}
+

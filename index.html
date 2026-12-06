@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light" />
 <title>虚拟化学实验室 · Virtual Chemistry Lab</title>
-<link rel="stylesheet" href="./css/base.css?v=3">
-<link rel="stylesheet" href="./css/layout.css?v=3">
-<link rel="stylesheet" href="./css/shelf.css?v=3">
-<link rel="stylesheet" href="./css/bench.css?v=3">
-<link rel="stylesheet" href="./css/panels.css?v=3">
-<link rel="stylesheet" href="./css/responsive.css?v=3">
-<link rel="stylesheet" href="./css/theme.css?v=3">
-<link rel="preload" href="./js/stage3d.bundle.js?v=3" as="script">
+<link rel="stylesheet" href="./css/base.css?v=4">
+<link rel="stylesheet" href="./css/layout.css?v=4">
+<link rel="stylesheet" href="./css/shelf.css?v=4">
+<link rel="stylesheet" href="./css/bench.css?v=4">
+<link rel="stylesheet" href="./css/panels.css?v=4">
+<link rel="stylesheet" href="./css/responsive.css?v=4">
+<link rel="stylesheet" href="./css/theme.css?v=7">
+<link rel="preload" href="./js/stage3d.bundle.js?v=4" as="script">
 
 </head>
 <body>
@@ -131,6 +131,7 @@
 </div>
 
 <div id="toast"></div>
+<div id="blastFlash" aria-hidden="true"></div>
 
 <div id="help">
   <div class="help-card">
@@ -147,6 +148,7 @@
       <li><b>桌面：</b>烧杯和器材都能按住拖动；点击烧杯可选中，双击倒掉，空白处可放下当前选中的器材。</li>
       <li><b>剂量：</b>实验台顶部可切换每次加入 10 / 20 / 30 mL 液体；指示剂固定 2 mL，固体每次 1 块。</li>
       <li><b>加热：</b>点击酒精灯点燃，拖到有溶液的烧杯下方即开始加热；烧杯下方「加热」也可。玻璃棒可搅拌，试管、圆底烧瓶、锥形瓶可从选中烧杯取样。</li>
+      <li><b>炸裂：</b>空杯或液体蒸干后继续加热，烧杯会过热炸裂并散出玻璃碎片；点「更换烧杯」或「清洗」可换上干净烧杯。</li>
       <li><b>瓶类加热：</b>选中试管、圆底烧瓶、锥形瓶或集气瓶，在右侧点「开始加热」；也可把点燃的酒精灯拖到瓶底。液体会升温、冒水汽、沸腾并蒸发；沸腾时可见上升气泡、翻动液面和冷凝水珠，瓶侧带刻度，集气瓶可加热但不装液体。</li>
       <li><b>观察：</b>反应自动发生，颜色、气泡、沉淀、银镜、温度实时变化；右侧记录现象、配平方程式和电子转移。</li>
       <li><b>重置：</b>烧杯下方可单独「倒掉 / 清洗」，右上角可重置整个实验台与桌面器材。</li>
@@ -158,8 +160,8 @@
 </div>
 
 <script src="./js/nb-reagents.js?v=3"></script>
-<script src="./js/app.js?v=5"></script>
-<script src="./js/stage3d.bundle.js?v=3"></script>
+<script src="./js/app.js?v=9"></script>
+<script src="./js/stage3d.bundle.js?v=4"></script>
 </body>
 </html>
 

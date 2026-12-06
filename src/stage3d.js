@@ -873,11 +873,13 @@ function initStage() {
     spout.renderOrder = 5;
     g.add(spout);
     const edgeMat = new THREE.MeshBasicMaterial({ color: 0x6f9db8, transparent: true, opacity: 0.30, depthWrite: false });
+    const glassParts = [wall, shell, bottom, rim, baseRing, highlight, spout];
     [-1, 1].forEach(side => {
       const line = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, h - 0.03, 8), edgeMat);
       line.position.set(side * r * 0.94, h / 2 + 0.06, -r * 0.22);
       line.renderOrder = 6;
       g.add(line);
+      glassParts.push(line);
     });
 
     const liquidGeo = new THREE.CylinderGeometry(r * 0.885, r * 0.84, 1.08, 48);
@@ -953,6 +955,59 @@ function initStage() {
     mirrorBottom.visible = false;
     g.add(mirrorBottom);
 
+    const shards = new THREE.Group();
+    shards.visible = false;
+    const shardMat = new THREE.MeshPhysicalMaterial({
+      color: 0xbdeeff, roughness: 0.08, metalness: 0.02,
+      transparent: true, opacity: 0.66, depthWrite: false,
+      envMapIntensity: 1.8, side: THREE.DoubleSide
+    });
+    for (let k = 0; k < 16; k++) {
+      const sh = new THREE.Mesh(new THREE.TetrahedronGeometry(0.045 + Math.random() * 0.055, 0), shardMat);
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 0.12 + Math.random() * 0.35;
+      sh.userData = {
+        dx: Math.cos(ang) * rad,
+        dz: Math.sin(ang) * rad,
+        dy: 0.04 + Math.random() * 0.45,
+        rot: Math.random() * 6.28,
+        spin: (Math.random() * 2 - 1) * 8
+      };
+      sh.position.set(0, 0.1, 0);
+      sh.renderOrder = 10;
+      shards.add(sh);
+    }
+    g.add(shards);
+
+    const breakFlash = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.3, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffa24a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
+    );
+    breakFlash.rotation.x = -Math.PI / 2;
+    breakFlash.position.y = 0.12;
+    breakFlash.visible = false;
+    breakFlash.renderOrder = 12;
+    g.add(breakFlash);
+    const breakLight = new THREE.PointLight(0xff7a36, 0, 3.2);
+    breakLight.position.y = 0.62;
+    g.add(breakLight);
+
+    // A generic sediment layer keeps every new NB solid visible even when it
+    // has no bespoke model. Ten tiny lumps are enough for a teaching beaker.
+    const sediment = new THREE.Group();
+    sediment.position.y = 0.125;
+    g.add(sediment);
+    const solidBits = [];
+    for (let k = 0; k < 10; k++) {
+      const bit = new THREE.Mesh(
+        new THREE.SphereGeometry(0.048, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xd6c69a, roughness: 0.72, metalness: 0.08 })
+      );
+      bit.visible = false;
+      sediment.add(bit);
+      solidBits.push(bit);
+    }
+
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.85, 18), hitMat);
     hit.position.y = 0.95;
     hit.userData = { type: 'beaker', index: i };
@@ -964,7 +1019,7 @@ function initStage() {
     g.scale.setScalar([1.32, 1.12, 0.98][i] || 1.16);
     g.userData = { type: 'beaker', index: i };
     beakerGroup.add(g);
-    beakerModels.push({ group: g, liquid, surface, bubbles, steam, mirror, mirrorRim, mirrorBottom, label, hit, bump: 0, bumpCd: 0, renderY: TOP_Y });
+    beakerModels.push({ group: g, liquid, surface, bubbles, steam, mirror, mirrorRim, mirrorBottom, sediment, solidBits, label, hit, glassParts, shards, breakFlash, breakLight, broken: false, breakAtT: 0, bump: 0, bumpCd: 0, renderY: TOP_Y });
   }
   state.beakers.forEach((_, i) => buildBeaker(i));
 
@@ -1359,6 +1414,48 @@ function initStage() {
     m.wasSupported = !!b.supportUid;
     m.renderY += (targetY - m.renderY) * 0.18;
     g.position.set(wx, m.renderY, wz);
+    const broken = !!b.broken;
+    if (m.broken !== broken) {
+      m.broken = broken;
+      m.glassParts.forEach(part => { part.visible = !broken; });
+      m.shards.visible = broken;
+      m.breakFlash.visible = false;
+      m.breakLight.intensity = 0;
+      if (broken) {
+        m.breakAtT = t;
+        m.liquid.visible = false;
+        m.surface.visible = false;
+        m.steam.visible = false;
+        m.bubbles.forEach(bu => { bu.m.visible = false; });
+        m.mirror.visible = false;
+        m.mirrorRim.visible = false;
+        m.mirrorBottom.visible = false;
+      }
+    }
+    if (broken) {
+      const age = Math.max(0, t - m.breakAtT);
+      const settle = Math.min(1, age / 0.82);
+      m.shards.children.forEach((sh, k) => {
+        const u = sh.userData;
+        const spread = 0.22 + settle * 1.75;
+        sh.position.set(
+          u.dx * spread,
+          0.10 + Math.sin(Math.min(1, age / 0.5) * Math.PI) * u.dy * 0.9 + Math.sin(age * 8 + u.rot) * 0.018 * (1 - settle),
+          u.dz * spread
+        );
+        sh.rotation.set(u.rot + age * u.spin, u.rot * 0.7, u.spin * 0.25);
+      });
+      const flashAge = age / 0.62;
+      m.breakFlash.visible = flashAge < 1;
+      if (m.breakFlash.visible) {
+        m.breakFlash.scale.setScalar(0.8 + flashAge * 5.2);
+        m.breakFlash.material.opacity = (1 - flashAge) * 0.78;
+      }
+      m.breakLight.intensity = Math.max(0, 1 - age / 0.58) * 7.5;
+      m.label.el.innerHTML = '烧杯 <b>' + b.name + '</b> · <b>已炸裂</b>';
+      m.label.el.classList.toggle('selected', state.selected === b.id);
+      return;
+    }
     const fill = clamp(b.vol / 250, 0, 1);
     const h = 1.08;
     const lh = Math.max(0.018, h * fill);
@@ -1405,6 +1502,26 @@ function initStage() {
       m.mirror.visible = !!b.mirror;
       m.mirrorRim.visible = !!b.mirror;
       m.mirrorBottom.visible = !!b.mirror;
+    }
+
+    const solidKeys = Object.keys(b.solids || {}).filter(k => b.solids[k] > 1e-4);
+    const solidSig = solidKeys.join('|');
+    if (m.solidSig !== solidSig) {
+      m.solidSig = solidSig;
+      const palette = { Fe: 0x9aa3ad, Zn: 0xaeb8c2, Mg: 0xd6dfe6, Cu: 0xb96a3f, Na: 0xd8dde3, CaCO3: 0xd9dde2, CuO: 0x3a3a42, MnO2: 0x332f2c };
+      const nbre = window.__NB_REAGENTS__ || [];
+      const visibleBits = Math.min(10, solidKeys.length * 3);
+      m.solidBits.forEach((bit, k) => {
+        bit.visible = k < visibleBits;
+        if (!bit.visible) return;
+        const key = solidKeys[k % solidKeys.length];
+        const rec = nbre.find(r => r.solid === key);
+        bit.material.color.setHex(palette[key] || (rec && rec.color ? new THREE.Color(rec.color).getHex() : 0xd6c69a));
+        const ang = k * 2.399;
+        const rr = 0.10 + ((k * 7) % 5) * 0.035;
+        bit.position.set(Math.cos(ang) * rr, 0.02 + ((k * 3) % 4) * 0.012, Math.sin(ang) * rr);
+        bit.scale.setScalar(0.78 + ((k * 5) % 4) * 0.14);
+      });
     }
 
     m.label.el.innerHTML = '烧杯 <b>' + b.name + '</b> · ' + Math.round(b.vol) + ' mL' + (b.temp > 30 ? ' · <b>' + Math.round(b.temp) + '°C</b>' : '') + (b.supportUid ? ' · <b>铁架台</b>' : '') + (b.mirror ? ' · <b>银镜</b>' : '');
