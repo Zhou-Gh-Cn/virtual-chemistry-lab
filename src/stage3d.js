@@ -195,6 +195,60 @@ function initStage() {
   function box(w, h, d, mat = whiteMat, r = 0.06) {
     return new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
   }
+  let flameSpriteTex = null;
+  function flameSpriteTexture() {
+    if (flameSpriteTex) return flameSpriteTex;
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 144;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, 96, 144);
+    x.shadowColor = 'rgba(255,104,16,.8)';
+    x.shadowBlur = 12;
+    const outer = x.createLinearGradient(0, 122, 0, 8);
+    outer.addColorStop(0, 'rgba(255,72,10,1)');
+    outer.addColorStop(0.5, 'rgba(255,132,18,1)');
+    outer.addColorStop(1, 'rgba(255,196,58,1)');
+    x.fillStyle = outer;
+    x.beginPath();
+    x.moveTo(48, 8);
+    x.bezierCurveTo(62, 36, 82, 60, 70, 96);
+    x.bezierCurveTo(62, 126, 34, 126, 26, 96);
+    x.bezierCurveTo(14, 60, 34, 36, 48, 8);
+    x.closePath();
+    x.fill();
+    x.shadowBlur = 0;
+    const inner = x.createLinearGradient(0, 112, 0, 32);
+    inner.addColorStop(0, 'rgba(255,220,92,1)');
+    inner.addColorStop(0.65, 'rgba(255,238,160,1)');
+    inner.addColorStop(1, 'rgba(255,248,210,1)');
+    x.fillStyle = inner;
+    x.beginPath();
+    x.moveTo(48, 34);
+    x.bezierCurveTo(58, 54, 67, 76, 58, 96);
+    x.bezierCurveTo(54, 112, 42, 112, 38, 96);
+    x.bezierCurveTo(29, 76, 38, 54, 48, 34);
+    x.closePath();
+    x.fill();
+    const core = x.createRadialGradient(48, 101, 2, 48, 101, 22);
+    core.addColorStop(0, 'rgba(176,242,255,.95)');
+    core.addColorStop(0.6, 'rgba(80,198,255,.55)');
+    core.addColorStop(1, 'rgba(50,150,255,0)');
+    x.fillStyle = core;
+    x.beginPath();
+    x.ellipse(48, 101, 18, 22, 0, 0, Math.PI * 2);
+    x.fill();
+    flameSpriteTex = new THREE.CanvasTexture(c);
+    return flameSpriteTex;
+  }
+  function flameSprite(sx = 0.3, sy = 0.46) {
+    const mat = new THREE.SpriteMaterial({
+      map: flameSpriteTexture(), transparent: true, depthWrite: false, toneMapped: false
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(sx, sy, 1);
+    sp.userData.baseSX = sx; sp.userData.baseSY = sy;
+    return sp;
+  }
   function mesh(geo, mat, x, y, z) {
     const m = new THREE.Mesh(geo, mat);
     if (x !== undefined) m.position.set(x, y || 0, z || 0);
@@ -1078,6 +1132,27 @@ function initStage() {
       g.userData.flame = flame; g.userData.core = core; g.userData.light = light;
       g.scale.setScalar(1.08);
       labelY = 1.5; hitW = 1.08; hitH = 1.5; hitD = 1.0;
+    } else if (kind === 'match') {
+      const boxMat = new THREE.MeshStandardMaterial({ color: 0x8d3c2d, roughness: 0.78, metalness: 0.04 });
+      const paperMat = new THREE.MeshStandardMaterial({ color: 0xe5d5b6, roughness: 0.92, metalness: 0 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0xc79a5a, roughness: 0.86, metalness: 0 });
+      const headMat = new THREE.MeshStandardMaterial({ color: 0x7e1d1a, roughness: 0.48, metalness: 0.05 });
+      const tray = box(0.74, 0.15, 0.48, boxMat, 0.025); tray.position.y = 0.075; g.add(tray);
+      const sleeve = box(0.79, 0.026, 0.52, paperMat, 0.012); sleeve.position.y = 0.155; g.add(sleeve);
+      const strike = box(0.54, 0.012, 0.3, new THREE.MeshStandardMaterial({ color: 0x3f302a, roughness: 0.98 }), 0.01);
+      strike.position.set(0, 0.174, 0); g.add(strike);
+      const face = plate('SAFETY MATCHES', 0.52, 0.1, { bg: '#8d3c2d', fg: '#f6e3bf', size: 26, border: false });
+      face.position.set(0, 0.09, 0.245); g.add(face);
+      const stick = cyl(0.018, 0.022, 0.82, 10, woodMat);
+      stick.position.set(-0.16, 0.56, 0.02); stick.rotation.z = 0.2; g.add(stick);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.048, 14, 10), headMat);
+      head.position.set(-0.24, 0.97, 0.02); g.add(head);
+      const flame = flameSprite(0.34, 0.58);
+      flame.position.set(-0.24, 1.02, 0.02); flame.visible = !!a.lit; flame.renderOrder = 9; g.add(flame);
+      const light = new THREE.PointLight(0xffa23d, a.lit ? 1.5 : 0, 1.8, 2);
+      light.position.set(-0.24, 1.16, 0.02); g.add(light);
+      g.userData.matchFlame = flame; g.userData.matchLight = light;
+      labelY = 1.28; hitW = 0.96; hitH = 1.18; hitD = 0.78;
     } else if (kind === 'stand') {
       const base = box(2.12, 0.11, 1.24, darkMetalMat, 0.035); base.position.y = 0.055; g.add(base);
       const baseGlow = box(1.92, 0.012, 1.06, new THREE.MeshBasicMaterial({ color: 0x1b8fc4, transparent: true, opacity: 0.28, toneMapped: false }), 0.02);
@@ -1345,6 +1420,10 @@ function initStage() {
   const tubeCoreMat = new THREE.MeshBasicMaterial({
     color: 0xe4fbff, transparent: true, opacity: 0.38, depthWrite: false
   });
+  const tubeFlowCoreMat = new THREE.MeshBasicMaterial({
+    color: 0x8ef4ff, transparent: true, opacity: 0.78, depthWrite: false
+  });
+  const deliveryFlames = [];
   const tubeSnapMarker = new THREE.Mesh(
     new THREE.TorusGeometry(0.18, 0.02, 8, 32),
     new THREE.MeshBasicMaterial({ color: 0x64f5ff, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
@@ -1404,14 +1483,33 @@ function initStage() {
     tubeHandleHits.push(hit);
   }
 
+  function addDeliveryFlame(t, point) {
+    const freeEnd = !t.tubeA ? 'A' : (!t.tubeB ? 'B' : null);
+    if (!freeEnd) return;
+    const p = point || freeTubePoint(t, freeEnd);
+    const fg = new THREE.Group();
+    fg.position.copy(p);
+    fg.position.y += 0.02;
+    const flame = flameSprite(0.54, 0.82);
+    flame.position.y = 0.34;
+    flame.renderOrder = 10;
+    fg.add(flame);
+    const light = new THREE.PointLight(0xffa23d, 1.35, 1.7, 2);
+    light.position.y = 0.24;
+    fg.add(light);
+    deliveryGroup.add(fg);
+    deliveryFlames.push({ group: fg, flame: flame, light: light, seed: Math.random() * 10 });
+  }
+
   function updateDelivery(force) {
     const tubes = state.apparatus.filter(a => a.kind === 'delivery');
     const benchSig = state.beakers.map(b => b.deskX + ',' + b.deskY + ',' + (b.supportUid || '')).join(';');
     const appSig = state.apparatus.map(a => a.uid + ',' + a.x + ',' + a.y).join(';');
-    const sig = tubes.map(t => t.uid + ':' + (t.tubeA || '') + ':' + (t.tubeB || '') + ':' + t.x + ':' + t.y + ':' + JSON.stringify(t.freeA || null) + ':' + JSON.stringify(t.freeB || null)).join('|') + '|' + benchSig + '|' + appSig;
+    const sig = tubes.map(t => t.uid + ':' + (t.tubeA || '') + ':' + (t.tubeB || '') + ':' + t.x + ':' + t.y + ':' + JSON.stringify(t.freeA || null) + ':' + JSON.stringify(t.freeB || null) + ':' + (t.flowing ? 1 : 0) + ':' + (t.burning ? 1 : 0) + ':' + (t.burnGas || '')).join('|') + '|' + benchSig + '|' + appSig;
     if (!force && sig === lastTubeSig) return;
     lastTubeSig = sig;
     deliveryGroup.clear();
+    deliveryFlames.length = 0;
     clearTubeHandles();
     tubes.forEach(t => {
       const p1 = t.tubeA ? portPoint(t.tubeA) : null;
@@ -1432,7 +1530,7 @@ function initStage() {
       const tube = new THREE.Mesh(geo, tubeGlassMat);
       tube.renderOrder = 5;
       deliveryGroup.add(tube);
-      const core = new THREE.Mesh(geo, tubeCoreMat);
+      const core = new THREE.Mesh(geo, t.flowing ? tubeFlowCoreMat : tubeCoreMat);
       core.scale.setScalar(0.55);
       core.renderOrder = 6;
       deliveryGroup.add(core);
@@ -1444,6 +1542,7 @@ function initStage() {
       }
       addTubeHandle(t, 'A', e1, !!p1);
       addTubeHandle(t, 'B', e2, !!p2);
+      if (t.burning) addDeliveryFlame(t);
     });
   }
 
@@ -1660,6 +1759,15 @@ function initStage() {
       g.userData.core.visible = lit && !covered;
       g.userData.light.intensity = lit ? (covered ? 0.9 : 3.4 + Math.sin(t * 13) * 0.65) : 0;
       g.userData.flame.scale.y = 0.9 + Math.sin(t * 15) * 0.08;
+    }
+    if (a.kind === 'match' && g.userData.matchFlame) {
+      const lit = !!a.lit;
+      const f = g.userData.matchFlame;
+      f.visible = lit;
+      const bx = f.userData.baseSX || 0.24;
+      const by = f.userData.baseSY || 0.4;
+      f.scale.set(bx * (0.9 + Math.sin(t * 15) * 0.08), by * (0.9 + Math.sin(t * 18) * 0.12), 1);
+      g.userData.matchLight.intensity = lit ? 1.1 + Math.sin(t * 19) * 0.35 : 0;
     }
     if (a.kind === 'stand' && g.userData.ring) {
       const occupied = state.beakers.some(b => b.supportUid === a.uid);
@@ -2289,6 +2397,16 @@ function initStage() {
     });
     syncApps();
     appModels.forEach(m => applyWobble(m, dt, t));
+    deliveryFlames.forEach(f => {
+      const bx = f.flame.userData.baseSX || 0.36;
+      const by = f.flame.userData.baseSY || 0.56;
+      f.flame.scale.set(
+        bx * (0.9 + Math.sin(t * 15 + f.seed) * 0.08),
+        by * (0.9 + Math.sin(t * 20 + f.seed) * 0.14),
+        1
+      );
+      f.light.intensity = 1.05 + Math.sin(t * 21 + f.seed) * 0.35;
+    });
     if (impactLife > 0) {
       impactLife = Math.max(0, impactLife - dt * 0.85);
       impactMat.opacity = impactLife * 0.72;

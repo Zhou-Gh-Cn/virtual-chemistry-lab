@@ -238,30 +238,88 @@ const TASKS = [
    test:()=>!!state.usedDropper}
 ];
 
+const TEMPLATES = [
+  {id:'neutral', name:'中和反应', en:'NEUTRALIZE', desc:'NaOH + 酚酞 + HCl，观察 pH 回到 7',
+   apply:function(){
+     templateReset();
+     state.doseScale=1;
+     addReagentTo(0,'naoh');
+     addReagentTo(0,'phenolphthalein');
+     addReagentTo(0,'hcl');
+     log(null,'实验模板：中和反应 · NaOH + 酚酞 + HCl','','task');
+     toast('模板已就绪 · 观察酚酞褪色和 pH 变化');
+   }},
+  {id:'co2', name:'制取二氧化碳', en:'CO₂', desc:'大理石 + 稀盐酸，观察气泡和 CO₂',
+   apply:function(){
+     templateReset();
+     state.doseScale=1;
+     addReagentTo(0,'caco3');
+     addReagentTo(0,'hcl');
+     log(null,'实验模板：制取二氧化碳 · CaCO₃ + HCl','','task');
+     toast('模板已就绪 · 观察大理石表面气泡');
+   }},
+  {id:'h2', name:'氢气燃烧', en:'H₂ BURN', desc:'锌 + 稀盐酸，导管出气口 + 火柴',
+   apply:function(){
+     templateReset();
+     state.doseScale=1;
+     addReagentTo(0,'zn');
+     addReagentTo(0,'hcl');
+     addApparatus('delivery',48,56);
+     const tube=state.apparatus.slice().reverse().find(function(a){ return a.kind==='delivery'; });
+     if(tube){
+       tube.tubeA='beaker-0'; tube.tubeB=null; tube.freeA=null; tube.freeB={x:63,y:60};
+     }
+     addApparatus('match',66,57);
+     const match=state.apparatus.slice().reverse().find(function(a){ return a.kind==='match'; });
+     if(match) match.lit=true;
+     renderApparatus(); renderInfo();
+     log(null,'实验模板：锌与稀盐酸制氢 · 划燃火柴靠近导管出气口','','task');
+     toast('模板已就绪 · 火柴已划燃，观察导管出气口');
+   }},
+  {id:'crystal', name:'蒸发结晶', en:'CRYSTAL', desc:'硫酸铜溶液加热，观察水分蒸发和晶体',
+   apply:function(){
+     templateReset();
+     state.doseScale=1;
+     addReagentTo(0,'cuso4');
+     addReagentTo(0,'cuso4');
+     toggleHeat(state.beakers[0]);
+     log(null,'实验模板：蒸发结晶 · 加热硫酸铜溶液','','task');
+     toast('模板已就绪 · 烧杯已开始加热，观察晶体析出');
+   }}
+];
+
 /* ============================================================
    器材层：桌面器材定义与线稿图标
    ============================================================ */
 const EQUIPMENT = [
-  {id:'lamp',    name:'酒精灯', en:'LAMP',     desc:'点击点燃；拖到有溶液的烧杯下方加热'},
-  {id:'stand',   name:'铁架台', en:'STAND',    desc:'固定试管或烧杯，配合酒精灯使用'},
-  {id:'tube',    name:'试管',   en:'TUBE',     desc:'点击从当前选中的烧杯取 5 mL 样品；选中后可加热'},
-  {id:'flask',   name:'圆底烧瓶', en:'FLASK',   desc:'点击从当前选中的烧杯取 10 mL 样品；选中后可加热'},
-  {id:'conical', name:'锥形瓶', en:'CONICAL', desc:'点击从当前选中的烧杯取 10 mL 样品；选中后可加热'},
-  {id:'dropper', name:'胶头滴管',en:'DROPPER', desc:'先在试剂架选液体，再点击滴管向选中烧杯滴加 1 mL'},
-  {id:'rack',    name:'试管架', en:'RACK',     desc:'放置试管，保持桌面整洁'},
-  {id:'tripod',  name:'三脚架', en:'TRIPOD',   desc:'支撑石棉网或蒸发皿，下方可放酒精灯'},
-  {id:'gauze',   name:'石棉网', en:'GAUZE',    desc:'让受热更均匀，配合三脚架使用'},
-  {id:'dish',    name:'蒸发皿', en:'DISH',     desc:'点击取样；放在点燃的酒精灯旁可蒸发'},
-  {id:'rod',     name:'玻璃棒', en:'ROD',      desc:'点击搅拌当前烧杯，促进反应与混合'},
-  {id:'crucible',name:'坩埚',   en:'CRUCIBLE', desc:'点击开合坩埚盖，用于高温灼烧固体'},
-  {id:'balance', name:'托盘天平',en:'BALANCE', desc:'点击查看称量提示，演示固体称量'},
-  {id:'gasjar',  name:'集气瓶', en:'GAS JAR',  desc:'点击从有气体的烧杯收集气体；再点倒空；选中后可加热'},
-  {id:'delivery',name:'导管',   en:'TUBING',   desc:'两端分别连接烧杯、集气瓶、水槽、试管或烧瓶'},
-  {id:'trough',  name:'水槽',   en:'TROUGH',   desc:'点击注水/排水，可配合集气瓶排水集气'},
-  {id:'spoon',   name:'燃烧匙', en:'SPOON',    desc:'点击取少量固体，放在酒精灯上灼烧'},
-  {id:'cylinder',name:'量筒',   en:'CYLINDER', desc:'点击读取当前选中烧杯的体积'},
-  {id:'thermometer',name:'温度计',en:'THERMO', desc:'点击插入当前烧杯，读取温度'}
+  {id:'lamp',    name:'酒精灯', en:'LAMP',     cat:'加热', spec:'150 mL', desc:'点击点燃；拖到有溶液的烧杯下方加热'},
+  {id:'match',   name:'火柴',   en:'MATCH',    cat:'加热', spec:'20 支', desc:'点击划燃；靠近导管出气口可点燃可燃气体'},
+  {id:'stand',   name:'铁架台', en:'STAND',    cat:'支撑', spec:'中号', desc:'固定试管或烧杯，配合酒精灯使用'},
+  {id:'tube',    name:'试管',   en:'TUBE',     cat:'反应', spec:'18×180 mm', desc:'点击从当前选中的烧杯取 5 mL 样品；选中后可加热'},
+  {id:'flask',   name:'圆底烧瓶', en:'FLASK',   cat:'反应', spec:'250 mL', desc:'点击从当前选中的烧杯取 10 mL 样品；选中后可加热'},
+  {id:'conical', name:'锥形瓶', en:'CONICAL', cat:'反应', spec:'250 mL', desc:'点击从当前选中的烧杯取 10 mL 样品；选中后可加热'},
+  {id:'dropper', name:'胶头滴管',en:'DROPPER', cat:'辅助', spec:'1 mL', desc:'先在试剂架选液体，再点击滴管向选中烧杯滴加 1 mL'},
+  {id:'rack',    name:'试管架', en:'RACK',     cat:'支撑', spec:'12 孔', desc:'放置试管，保持桌面整洁'},
+  {id:'tripod',  name:'三脚架', en:'TRIPOD',   cat:'支撑', spec:'中号', desc:'支撑石棉网或蒸发皿，下方可放酒精灯'},
+  {id:'gauze',   name:'石棉网', en:'GAUZE',    cat:'加热', spec:'12 cm', desc:'让受热更均匀，配合三脚架使用'},
+  {id:'dish',    name:'蒸发皿', en:'DISH',     cat:'加热', spec:'60 mm', desc:'点击取样；放在点燃的酒精灯旁可蒸发'},
+  {id:'rod',     name:'玻璃棒', en:'ROD',      cat:'辅助', spec:'200 mm', desc:'点击搅拌当前烧杯，促进反应与混合'},
+  {id:'crucible',name:'坩埚',   en:'CRUCIBLE', cat:'加热', spec:'30 mL', desc:'点击开合坩埚盖，用于高温灼烧固体'},
+  {id:'balance', name:'托盘天平',en:'BALANCE', cat:'辅助', spec:'200 g', desc:'点击查看称量提示，演示固体称量'},
+  {id:'gasjar',  name:'集气瓶', en:'GAS JAR',  cat:'收集', spec:'250 mL', desc:'点击从有气体的烧杯收集气体；再点倒空；选中后可加热'},
+  {id:'delivery',name:'导管',   en:'TUBING',   cat:'收集', spec:'8 mm', desc:'两端分别连接烧杯、集气瓶、水槽、试管或烧瓶'},
+  {id:'trough',  name:'水槽',   en:'TROUGH',   cat:'收集', spec:'500 mL', desc:'点击注水/排水，可配合集气瓶排水集气'},
+  {id:'spoon',   name:'燃烧匙', en:'SPOON',    cat:'加热', spec:'10 mL', desc:'点击取少量固体，放在酒精灯上灼烧'},
+  {id:'cylinder',name:'量筒',   en:'CYLINDER', cat:'收集', spec:'100 mL', desc:'点击读取当前选中烧杯的体积'},
+  {id:'thermometer',name:'温度计',en:'THERMO', cat:'辅助', spec:'0–100 °C', desc:'点击插入当前烧杯，读取温度'}
 ];
+const EQUIP_CATS = ['全部','反应','加热','收集','支撑','辅助'];
+const EQUIP_STATS = {};
+EQUIPMENT.forEach(function(e){ EQUIP_STATS[e.cat]=(EQUIP_STATS[e.cat]||0)+1; });
+const EQUIP_SEARCH = {};
+EQUIPMENT.forEach(function(e){
+  EQUIP_SEARCH[e.id]=(e.name+' '+e.en+' '+e.spec+' '+e.desc+' '+e.id).toLowerCase();
+});
 const EQUIP_BY_ID = Object.fromEntries(EQUIPMENT.map(e=>[e.id,e]));
 const HEATABLE_APP = new Set(['tube','flask','conical','gasjar']);
 const VESSEL_APP = new Set(['tube','flask','conical']);
@@ -290,6 +348,7 @@ const ASSEMBLY_RULES = [
 
 const EQUIP_ICONS = {
   lamp:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 40h14M19 40V27c0-4 3-6 5-9 2 3 5 5 5 9v13"/><path d="M24 15c-2-2 0-4 0-6 2 1 4 3 4 5 0 2-2 3-4 3s-4-1-4-3c0-1 0-2 1-3"/><path d="M21 23h6"/></svg>',
+  match:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="29" width="34" height="12" rx="2"/><path d="M11 29v-4h26v4M20 29V12M20 12c-2-3 1-5 1-8 3 2 5 4 3 8"/><path d="M20 12l3-3"/></svg>',
   stand:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 40h26M24 40V12M15 21h20M18 21v7M30 21v7"/><path d="M14 40c0 2 20 2 20 0"/></svg>',
   tube:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8v26a6 6 0 0 0 12 0V8M18 8h12M20 25h8"/></svg>',
   flask:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6h8M22 6v12L12 36c-1 4 2 6 5 6h14c3 0 6-2 5-6L26 18V6"/><path d="M16 36h16M15 31h18"/></svg>',
@@ -541,7 +600,7 @@ const state = {
   selected:0, active:0, history:new Set(),
   tasks:Object.fromEntries(TASKS.map(t=>[t.id,false])),
   log:[], doseScale:1, shelfCat:'全部', shelfQ:'',
-  shelfTab:'reagent', activeEquip:null, selectedApp:null,
+  shelfTab:'reagent', equipCat:'全部', equipQ:'', activeEquip:null, selectedApp:null,
   apparatus:[], appSeq:0, tubeDrag:null, tubeHover:null, pourFrom:null,
   gasFlowSeen:false, usedDropper:false
 };
@@ -1899,41 +1958,233 @@ function renderTasks(){
   }
 }
 
+function templateReset(){
+  state.apparatus=[];
+  state.selected=0;
+  state.selectedApp=null;
+  state.activeEquip=null;
+  state.pourFrom=null;
+  state.tubeDrag=null;
+  state.doseScale=1;
+  state.log=[];
+  const cleanLogFrom=state.log.length;
+  state.beakers.forEach(function(b){ emptyBeaker(b); });
+  state.log.splice(cleanLogFrom);
+  renderLog();
+  renderApparatus();
+  updateLampHeating();
+  renderInfo();
+}
+
+function renderTemplateGrid(){
+  const grid=$('templateGrid');
+  if(!grid) return;
+  grid.innerHTML='';
+  TEMPLATES.forEach(function(t){
+    const el=document.createElement('button');
+    el.type='button';
+    el.className='template-item';
+    el.innerHTML='<span class="template-no">'+t.en+'</span>'+
+      '<strong>'+t.name+'</strong><span class="template-desc">'+t.desc+'</span>'+
+      '<span class="template-go">载入实验 →</span>';
+    el.addEventListener('click', function(){ applyTemplate(t.id); });
+    grid.appendChild(el);
+  });
+}
+
+function openTemplates(){
+  const wrap=$('templates');
+  if(!wrap) return;
+  renderTemplateGrid();
+  wrap.classList.add('on');
+  wrap.setAttribute('aria-hidden','false');
+}
+
+function closeTemplates(){
+  const wrap=$('templates');
+  if(!wrap) return;
+  wrap.classList.remove('on');
+  wrap.setAttribute('aria-hidden','true');
+}
+
+function applyTemplate(id){
+  const t=TEMPLATES.find(function(x){ return x.id===id; });
+  if(!t) return;
+  closeTemplates();
+  t.apply();
+  renderTasks();
+}
+
+/* ---------- 实验报告：任务、方程式与操作记录 ---------- */
+function reportReactionIds(){
+  const ids=new Set();
+  state.history.forEach(function(id){ ids.add(id); });
+  state.beakers.forEach(function(b){ b.history.forEach(function(id){ ids.add(id); }); });
+  return Array.from(ids);
+}
+function reportEquations(){
+  const out=[];
+  reportReactionIds().forEach(function(id){
+    const t=RX_BY_ID[id];
+    if(t && t.eqText) out.push({id:id, eq:t.eqText, tag:t.tag||'反应', phen:t.phen||''});
+    else if(EXTRA_EVENTS[id]) out.push({id:id, eq:EXTRA_EVENTS[id].eq, tag:EXTRA_EVENTS[id].tag||'现象', phen:EXTRA_EVENTS[id].text||''});
+  });
+  return out;
+}
+function reportData(){
+  const all=reportEquations();
+  const done=TASKS.filter(function(t){ return !!state.tasks[t.id]; });
+  const beakers=state.beakers.map(function(b){
+    return {
+      name:b.name, vol:b.vol, ph:pHof(b), temp:b.temp,
+      state:b.broken?'已炸裂':(b.vol>0?(b.heating?'加热中':'有溶液'):'空烧杯'),
+      gas:Object.keys(b.gas||{}).filter(function(k){ return b.gas[k]>1e-4; }).map(function(k){ return gasLabel(k); })
+    };
+  });
+  const logs=state.log.slice(-28).map(function(l){
+    return {time:l.time||'', who:l.who||'', text:l.text||''};
+  });
+  return {all:all, done:done, beakers:beakers, logs:logs, now:new Date().toLocaleString('zh-CN')};
+}
+function escHtml(s){
+  return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+  });
+}
+function buildReport(){
+  const body=$('reportBody');
+  if(!body) return;
+  const d=reportData();
+  let html='<div class="report-meta">虚拟化学实验室 · 生成于 '+escHtml(d.now)+'</div>';
+  html+='<h4>实验任务</h4>';
+  html+='<div class="report-taskline">'+(d.done.length?d.done.map(function(t){
+    return '<span class="report-pill done">✓ '+escHtml(t.title)+'</span>';
+  }).join(''):'<span class="report-muted">还没有任务完成，先做一组反应吧。</span>')+'</div>';
+  html+='<h4>反应方程式</h4>';
+  if(d.all.length){
+    html+='<div class="report-eqs">'+d.all.map(function(x){
+      return '<div class="report-eq"><div class="report-eq-tag">'+escHtml(x.tag)+'</div><div class="report-eq-text">'+escHtml(x.eq)+'</div>'+
+        (x.phen?'<div class="report-eq-phen">'+escHtml(x.phen)+'</div>':'')+'</div>';
+    }).join('')+'</div>';
+  }else{
+    html+='<p class="report-muted">还没有发生反应；加入试剂后会在这里汇总配平方程式。</p>';
+  }
+  html+='<h4>体系数据</h4><div class="report-beakers">'+d.beakers.map(function(b){
+    return '<div class="report-beaker"><b>烧杯 '+escHtml(b.name)+'</b><span>'+b.vol.toFixed(0)+' mL · pH '+b.ph.toFixed(2)+' · '+b.temp.toFixed(0)+' °C</span><em>'+escHtml(b.state)+(b.gas.length?' · 气体 '+escHtml(b.gas.join('、')):'')+'</em></div>';
+  }).join('')+'</div>';
+  html+='<h4>实验记录</h4>';
+  if(d.logs.length){
+    html+='<div class="report-logs">'+d.logs.map(function(l){
+      return '<div class="report-log"><span>'+escHtml(l.time)+'</span>'+escHtml(l.text)+'</div>';
+    }).join('')+'</div>';
+  }else{
+    html+='<p class="report-muted">暂无操作记录。</p>';
+  }
+  body.innerHTML=html;
+}
+function reportText(){
+  const d=reportData();
+  const lines=[];
+  lines.push('# 虚拟化学实验室 · 实验报告');
+  lines.push('');
+  lines.push('生成时间：'+d.now);
+  lines.push('');
+  lines.push('## 实验任务');
+  if(d.done.length) d.done.forEach(function(t){ lines.push('- [x] '+t.title); });
+  else lines.push('- 暂无完成任务');
+  lines.push('');
+  lines.push('## 反应方程式');
+  if(d.all.length) d.all.forEach(function(x){ lines.push('- '+x.eq+(x.phen?'（'+x.phen+'）':'')); });
+  else lines.push('- 暂无反应');
+  lines.push('');
+  lines.push('## 体系数据');
+  d.beakers.forEach(function(b){
+    lines.push('- 烧杯 '+b.name+'：'+b.vol.toFixed(0)+' mL，pH '+b.ph.toFixed(2)+'，'+b.temp.toFixed(0)+' °C，'+b.state+(b.gas.length?'，气体 '+b.gas.join('、'):''));
+  });
+  lines.push('');
+  lines.push('## 实验记录');
+  if(d.logs.length) d.logs.forEach(function(l){ lines.push('- '+(l.time?('['+l.time+'] '):'')+l.text); });
+  else lines.push('- 暂无操作记录');
+  return lines.join('\n');
+}
+function openReport(){
+  buildReport();
+  const wrap=$('report');
+  if(!wrap) return;
+  wrap.classList.add('on');
+  wrap.setAttribute('aria-hidden','false');
+}
+function closeReport(){
+  const wrap=$('report');
+  if(!wrap) return;
+  wrap.classList.remove('on');
+  wrap.setAttribute('aria-hidden','true');
+}
+function exportReport(){
+  const text=reportText();
+  const blob=new Blob([text],{type:'text/markdown;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='虚拟化学实验室-实验报告.md';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); },1200);
+  toast('实验报告已导出');
+}
+
 /* ============================================================
    8. UI 构建
    ============================================================ */
 function buildShelf(){
+  const tab=state.shelfTab==='equip'?'equip':'reagent';
   const catBox=$('shelfCats');
   if(catBox){
     catBox.innerHTML='';
-    CATS.forEach(function(c){
+    const cats=tab==='reagent'?CATS:EQUIP_CATS;
+    cats.forEach(function(c){
       const btn=document.createElement('button');
       btn.type='button';
-      btn.className='cat'+(state.shelfCat===c?' on':'');
+      const on=tab==='reagent'?state.shelfCat===c:state.equipCat===c;
+      btn.className='cat'+(on?' on':'');
       let n;
-      if(c==='全部') n=REAGENT_STATS.all;
-      else if(c==='液体') n=REAGENT_STATS.liquid;
-      else if(c==='固体') n=REAGENT_STATS.solid;
-      else if(c==='气体') n=REAGENT_STATS.gas;
-      else n=REAGENT_STATS[c]||0;
+      if(tab==='reagent'){
+        if(c==='全部') n=REAGENT_STATS.all;
+        else if(c==='液体') n=REAGENT_STATS.liquid;
+        else if(c==='固体') n=REAGENT_STATS.solid;
+        else if(c==='气体') n=REAGENT_STATS.gas;
+        else n=REAGENT_STATS[c]||0;
+      }else{
+        n=c==='全部'?EQUIPMENT.length:(EQUIP_STATS[c]||0);
+      }
       btn.textContent=c+'·'+n;
       btn.addEventListener('click', function(){
-        state.shelfCat=c;
+        if(tab==='reagent') state.shelfCat=c;
+        else state.equipCat=c;
         buildShelf();
       });
       catBox.appendChild(btn);
     });
   }
   const search=$('shelfSearch');
-  if(search && !search.dataset.bound){
-    search.dataset.bound='1';
-    search.value=state.shelfQ;
-    search.addEventListener('input', function(){
-      state.shelfQ=search.value;
-      queueReagentRender();
-    });
+  if(search){
+    search.placeholder=tab==='reagent'?'搜索试剂 / 分子式':'搜索器材 / 规格';
+    if(!search.dataset.bound){
+      search.dataset.bound='1';
+      search.addEventListener('input', function(){
+        if(state.shelfTab==='reagent'){
+          state.shelfQ=search.value;
+          queueReagentRender();
+        }else{
+          state.equipQ=search.value;
+          queueEquipRender();
+        }
+      });
+    }
+    search.value=tab==='reagent'?state.shelfQ:state.equipQ;
   }
-  renderReagentList();
+  if(tab==='reagent') renderReagentList();
+  else renderEquipList();
 }
 
 let shelfRenderQueued=false;
@@ -1943,6 +2194,15 @@ function queueReagentRender(){
   requestAnimationFrame(function(){
     shelfRenderQueued=false;
     renderReagentList();
+  });
+}
+let equipRenderQueued=false;
+function queueEquipRender(){
+  if(equipRenderQueued) return;
+  equipRenderQueued=true;
+  requestAnimationFrame(function(){
+    equipRenderQueued=false;
+    renderEquipList();
   });
 }
 
@@ -2023,10 +2283,11 @@ function setShelfTab(tab){
   const reagents=$('reagentList');
   const equips=$('equipList');
   const en=$('shelfEn');
-  if(tools) tools.style.display=tab==='reagent'?'flex':'none';
+  if(tools) tools.style.display='flex';
   if(reagents) reagents.style.display=tab==='reagent'?'grid':'none';
   if(equips) equips.style.display=tab==='equip'?'grid':'none';
   if(en) en.textContent=tab==='reagent'?'REAGENTS':'EQUIPMENT';
+  buildShelf();
   if(tab==='reagent'){
     state.activeEquip=null;
     const eqs=document.querySelectorAll('.equip');
@@ -2039,19 +2300,37 @@ function setShelfTab(tab){
 }
 
 function buildEquipList(){
+  renderEquipList();
+}
+
+function renderEquipList(){
   const list=$('equipList');
   if(!list) return;
   list.innerHTML='<div class="equip-tip">拖到桌面，或选中后点击桌面放置</div>';
-  EQUIPMENT.forEach(function(e){
+  const q=state.equipQ.trim().toLowerCase();
+  const cat=state.equipCat;
+  const items=EQUIPMENT.filter(function(e){
+    if(cat!=='全部' && e.cat!==cat) return false;
+    return !q || EQUIP_SEARCH[e.id].indexOf(q)>=0;
+  });
+  if(!items.length){
+    const empty=document.createElement('div');
+    empty.className='shelf-empty';
+    empty.textContent='没有匹配的器材';
+    list.appendChild(empty);
+    return;
+  }
+  items.forEach(function(e){
     const el=document.createElement('div');
     el.className='equip';
     el.draggable=true;
     el.dataset.eid=e.id;
-    el.title=e.name+' · '+e.desc;
+    el.title=e.name+' · '+e.spec+' · '+e.desc;
     el.innerHTML =
       '<div class="equip-ic">'+(EQUIP_ICONS[e.id]||'')+'</div>'+
       '<div class="equip-nm">'+e.name+'</div>'+
-      '<div class="equip-en">'+e.en+'</div>';
+      '<div class="equip-en">'+e.en+'</div>'+
+      '<div class="equip-spec">'+e.spec+'</div>';
     el.addEventListener('dragstart', function(ev){
       ev.dataTransfer.setData('text/plain', 'equip:'+e.id);
       ev.dataTransfer.effectAllowed='copy';
@@ -2304,8 +2583,10 @@ function renderTubeLayer(){
     if(!a.tubeA && !a.tubeB && !isActive) return;
     const route=tubeRoute(a,ports);
     const title=tubeTitle(a,ports);
+    const burnEnd=tubeFreeOutlet(a);
+    const burnPoint=a.burning&&burnEnd?tubeEndPoint(a,burnEnd,ports):null;
     const wrap=document.createElement('div');
-    wrap.className='tube-link'+(a.flowing?' flowing':'');
+    wrap.className='tube-link'+(a.flowing?' flowing':'')+(a.burning?' burning':'');
     wrap.dataset.uid=a.uid;
     const badgeY=Math.max(7,route.midY-2.4);
     wrap.innerHTML='<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'+
@@ -2313,7 +2594,8 @@ function renderTubeLayer(){
       '<path class="tube-glass" d="'+route.d+'"></path>'+
       '<path class="tube-shine" d="'+route.d+'"></path>'+
       '</svg>'+
-      '<div class="tube-badge" style="left:'+route.midX.toFixed(2)+'%;top:'+badgeY.toFixed(2)+'%">连接 · '+title+'</div>';
+      '<div class="tube-badge" style="left:'+route.midX.toFixed(2)+'%;top:'+badgeY.toFixed(2)+'%">连接 · '+title+'</div>'+
+      (burnPoint?'<div class="tube-flame" style="left:'+burnPoint.x.toFixed(2)+'%;top:'+burnPoint.y.toFixed(2)+'%"></div>':'');
     ['A','B'].forEach(function(end){
       const p=tubeEndPoint(a,end,ports);
       const linked=end==='A'?!!a.tubeA:!!a.tubeB;
@@ -2635,6 +2917,8 @@ function apparatusInner(a){
       return '<div class="lamp-glow"></div><div class="lamp-base"></div>'+
         '<div class="lamp-glass"><i class="lamp-fuel"></i></div>'+
         '<div class="lamp-cap"></div><div class="lamp-wick"></div><div class="lamp-flame"></div>';
+    case 'match':
+      return '<div class="match-box"></div><div class="match-stick"><i class="match-head"></i><i class="match-flame"></i></div>';
     case 'stand':
       return '<div class="stand-base"></div><div class="stand-rod"></div><div class="stand-clamp"></div>'+
         '<div class="stand-tube"><i class="liq"></i></div>';
@@ -2942,21 +3226,100 @@ function refreshGasJarDOM(jar){
 }
 
 let tubeFlowAcc=0;
+const FLAMMABLE_GASES=new Set(['H2','CH4','CO','C2H4','C2H2','H2S','PH3']);
+
+function tubeFreeOutlet(t){
+  if(!t.tubeA) return 'A';
+  if(!t.tubeB) return 'B';
+  return null;
+}
+function tubeOpenGas(t){
+  const end=tubeFreeOutlet(t);
+  if(!end) return null;
+  const linkedUid=end==='A'?t.tubeB:t.tubeA;
+  const b=beakerByUid(linkedUid);
+  if(!b || b.vol<=0) return null;
+  const ids=Object.keys(b.gas).filter(function(k){ return b.gas[k]>1e-4; });
+  if(!ids.length) return null;
+  ids.sort(function(x,y){ return b.gas[y]-b.gas[x]; });
+  return {end:end, beaker:b, id:ids[0]};
+}
+function matchNearTubeOutlet(t,end){
+  const match=state.apparatus.find(function(a){ return a.kind==='match' && a.lit; });
+  if(!match) return null;
+  ensureTubeFreeEnds(t);
+  const f=t['free'+end];
+  if(!f) return null;
+  // 使用与 3D 桌面一致的横向/纵向比例，避免在宽屏上把“远”判成“近”。
+  const dx=(f.x-match.x)/100*10.8;
+  const dz=(f.y-match.y)/100*6.2;
+  return Math.hypot(dx,dz)<=1.45?match:null;
+}
+function setTubeBurning(t,on,id){
+  if(!!t.burning===!!on && (!on || t.burnGas===id)) return false;
+  t.burning=!!on;
+  t.burnGas=on?id:null;
+  return true;
+}
+
 function stepTubeFlow(dt){
   tubeFlowAcc+=dt;
   if(tubeFlowAcc<0.18) return;
   const flowDt=tubeFlowAcc;
   tubeFlowAcc=0;
   let needRender=false;
+  let burnChanged=false;
   state.apparatus.forEach(function(a){
     if(a.kind!=='delivery'){
       if(a.flowing){ a.flowing=false; const el=document.querySelector('.tube-link[data-uid="'+a.uid+'"]'); if(el) el.classList.remove('flowing'); }
       return;
     }
+    const linkEl=document.querySelector('.tube-link[data-uid="'+a.uid+'"]');
+    const open=tubeOpenGas(a);
+    if(open){
+      a.flowing=true;
+      a.outGas=open.id;
+      const near=matchNearTubeOutlet(a,open.end);
+      const flammable=FLAMMABLE_GASES.has(open.id);
+      const burn=!!near && flammable;
+      if(setTubeBurning(a,burn,open.id)) burnChanged=true;
+      if(near && !flammable && a.unburnToastFor!==open.id){
+        a.unburnToastFor=open.id;
+        toast('导管出气口逸出 '+gasLabel(open.id)+'，这种气体不能被点燃');
+        log(null,'导管出气口逸出 '+gasLabel(open.id)+'，不可燃','','sys');
+      }
+      if(!near) a.unburnToastFor=null;
+      if(burn && a.burnToastFor!==open.id){
+        a.burnToastFor=open.id;
+        toast('导管出气口已点燃 · '+gasLabel(open.id)+' 在空气中燃烧');
+        log(null,'导管出气口点燃：'+gasLabel(open.id)+' 燃烧','','flow');
+      }
+      if(!burn) a.burnToastFor=null;
+      if(a.outLogFor!==open.id){
+        a.outLogFor=open.id;
+        if(!burn) log(null,'导管出气口逸出 '+gasLabel(open.id),'','flow');
+      }
+      const amount=Math.min(open.beaker.gas[open.id]||0,0.0006*flowDt);
+      if(amount>1e-6){
+        decM(open.beaker.gas,open.id,amount);
+        if((open.beaker.gas[open.id]||0)<=1e-4) delete open.beaker.gas[open.id];
+      }
+      if(linkEl){
+        linkEl.classList.add('flowing');
+        linkEl.classList.toggle('burning',burn);
+      }
+      return;
+    }
+
+    a.outGas=null;
+    a.outLogFor=null;
+    a.unburnToastFor=null;
+    if(setTubeBurning(a,false,null)) burnChanged=true;
+    if(linkEl) linkEl.classList.remove('burning');
+
     const endA=appByUid(a.tubeA), endB=appByUid(a.tubeB);
     const jar=(endA && endA.kind==='gasjar')?endA:((endB && endB.kind==='gasjar')?endB:null);
     const b=beakerByUid(a.tubeA)||beakerByUid(a.tubeB);
-    const linkEl=document.querySelector('.tube-link[data-uid="'+a.uid+'"]');
     if(!jar || !b || b.vol<=0){
       a.flowing=false;
       if(linkEl) linkEl.classList.remove('flowing');
@@ -2998,6 +3361,7 @@ function stepTubeFlow(dt){
     if(!hadGas) needRender=true;
     refreshGasJarDOM(jar);
   });
+  if(burnChanged) renderTubeLayer();
   if(needRender) renderApparatus();
 }
 
@@ -3014,6 +3378,13 @@ function interactApp(a){
     const heated=state.beakers.filter(function(b){ return b.heatLamp; }).map(function(b){ return b.name; });
     const heatedApps=state.apparatus.filter(function(x){ return isHeatableApp(x)&&x.heatLamp; }).map(function(x){ return (EQUIP_BY_ID[x.kind]||{}).name; });
     toast(a.lit ? ((heated.length||heatedApps.length)?('酒精灯已点燃，正在加热 '+(heated.length?('烧杯 '+heated.join('、')):'')+(heated.length&&heatedApps.length?'、':'')+heatedApps.join('、')):'酒精灯已点燃，拖到烧杯或瓶类器材下方') : '酒精灯已熄灭');
+    return;
+  }
+  if(a.kind==='match'){
+    a.lit=!a.lit;
+    renderApparatus();
+    log(null, a.lit?'划燃火柴':'熄灭火柴', '', 'sys');
+    toast(a.lit?'火柴已划燃 · 拖到导管出气口附近点燃可燃气体':'火柴已熄灭');
     return;
   }
   if(a.kind==='rod'){ stirBeaker(); return; }
@@ -3110,6 +3481,7 @@ function appHeatExtra(a){
 }
 function describeApparatus(a){
   if(!a) return '器材';
+  if(a.kind==='match') return a.lit?'火柴已划燃':'火柴 · 点击划燃';
   if(a.kind==='gasjar'){
     if(a.gas) return '集气 · '+gasLabel(a.gas.id)+' · '+(a.gas.amount*1000).toFixed(0)+' mmol';
     return a.heating?('空瓶加热 · '+a.temp.toFixed(1)+' °C'):'空瓶 · '+a.temp.toFixed(1)+' °C';
@@ -3838,6 +4210,27 @@ function init(){
   $('helpClose').addEventListener('click', function(){ $('help').classList.remove('open'); });
   $('help').addEventListener('click', function(e){
     if(e.target && e.target.id==='help') $('help').classList.remove('open');
+  });
+  const templateBtn=$('templateBtn');
+  if(templateBtn) templateBtn.addEventListener('click', openTemplates);
+  const templateClose=$('templateClose');
+  if(templateClose) templateClose.addEventListener('click', closeTemplates);
+  const templates=$('templates');
+  if(templates) templates.addEventListener('click', function(e){
+    if(e.target && e.target.id==='templates') closeTemplates();
+  });
+  const reportBtn=$('reportBtn');
+  if(reportBtn) reportBtn.addEventListener('click', openReport);
+  const reportClose=$('reportClose');
+  if(reportClose) reportClose.addEventListener('click', closeReport);
+  const reportExport=$('reportExport');
+  if(reportExport) reportExport.addEventListener('click', exportReport);
+  const report=$('report');
+  if(report) report.addEventListener('click', function(e){
+    if(e.target && e.target.id==='report') closeReport();
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape'){ closeTemplates(); closeReport(); }
   });
 
   const modeBtn=$('modeBtn');
