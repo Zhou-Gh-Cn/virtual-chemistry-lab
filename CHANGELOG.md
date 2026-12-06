@@ -39,7 +39,9 @@
 
 - `npm run build:web` 通过：`app.js` 约 150 KB、`reagent-catalog.js` 约 28.7 KB、`advanced-lab.js` 约 36 KB、`advanced.css` 约 7 KB。
 - 本地 Playwright/CDP 验收：458 张试剂卡片、195 个危险角标、0 控制台错误、0 裂图；四种滴定体系、四种热力学图表、危险试剂拦截与确认后加入均通过。
-- 网页版、源码、README、帮助文案与版本号升级到 1.3.0；Windows / Android / PWA / 离线单文件安装包若未重建，仍为 v1.2.0。
+- 网页版、源码、README、帮助文案与版本号升级到 1.3.0；Windows、Android、PWA、离线单文件四种安装包统一重建为 v1.3.0。
+- Windows 桌面版使用 Electron 45.6.1 重建，exe 文件/产品版本均为 1.3.0；实际启动后确认 458 张卡片和高级面板可用。
+- Android APK 重建为 versionCode 13 / versionName 1.3.0，规范化 assets 路径并通过签名校验；当前环境无 Android 设备，未做真机启动验收。
 
 ## [1.2.0] - 2026-12-06 22:15
 
