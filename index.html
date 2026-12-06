@@ -4,7 +4,16 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#0b141b" />
 <title>虚拟化学实验室 · Virtual Chemistry Lab</title>
+<!-- PWA -->
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="prefetch" href="./sw.js">
+<!-- /PWA -->
 <link rel="stylesheet" href="./css/base.css?v=4">
 <link rel="stylesheet" href="./css/layout.css?v=4">
 <link rel="stylesheet" href="./css/shelf.css?v=4">
@@ -200,6 +209,15 @@
 <script src="./js/nb-reagents.js?v=3"></script>
 <script src="./js/app.js?v=16"></script>
 <script src="./js/stage3d.bundle.js?v=11"></script>
+<!-- PWA-SW -->
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+<!-- /PWA-SW -->
 </body>
 </html>
 
