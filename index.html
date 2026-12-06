@@ -1277,6 +1277,56 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
 #bench .apparatus.assembled.assembly-root .app-label{opacity:.82}
 #bench .apparatus.assembled:hover .app-label,#bench .apparatus.assembled.selected .app-label{opacity:1}
 #bench .app-gasjar .app-label,#bench .app-cylinder .app-label,#bench .app-thermometer .app-label{opacity:.78}
+
+/* ============================================================
+   3D 渲染预览：自绘 NB 风格渲染图
+   ============================================================ */
+.render-btn{
+  border:1px solid rgba(10,132,255,.24);background:rgba(10,132,255,.08);
+  color:#0066cc;font-family:"Cascadia Code",Consolas,monospace;font-size:9.5px;
+  padding:4px 9px;border-radius:999px;cursor:pointer;transition:.16s;white-space:nowrap;
+}
+.render-btn:hover{background:#0a84ff;border-color:#0a84ff;color:#fff;box-shadow:0 4px 12px rgba(10,132,255,.22)}
+.render-modal{
+  position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:24px;
+  background:rgba(12,22,34,.58);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  opacity:0;pointer-events:none;transition:opacity .2s;
+}
+body.render-open .render-modal{opacity:1;pointer-events:auto}
+.render-card{
+  width:min(1120px,94vw);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;
+  border-radius:22px;background:#fff;border:1px solid rgba(255,255,255,.72);
+  box-shadow:0 30px 90px rgba(0,0,0,.38);
+}
+.render-head{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:12px 16px;background:rgba(255,255,255,.96);border-bottom:1px solid rgba(0,0,0,.06)}
+.render-title{min-width:0;display:flex;flex-direction:column;gap:3px}
+.render-title b{font-size:12px;font-weight:600;color:#1d1d1f;letter-spacing:.02em}
+.render-title span{font-size:9px;color:#8a96a3;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.render-tabs{display:flex;gap:5px;flex:0 0 auto}
+.render-tabs button{
+  border:1px solid rgba(0,0,0,.08);background:rgba(0,0,0,.04);color:#6e6e73;
+  font-size:10px;padding:5px 10px;border-radius:999px;cursor:pointer;transition:.15s;white-space:nowrap;
+}
+.render-tabs button:hover{color:#0066cc;border-color:rgba(10,132,255,.3)}
+.render-tabs button.on{background:#0a84ff;border-color:#0a84ff;color:#fff}
+.render-close{
+  width:27px;height:27px;flex:0 0 auto;border:0;border-radius:50%;cursor:pointer;
+  background:rgba(0,0,0,.06);color:#6e6e73;font-size:17px;line-height:1;
+}
+.render-close:hover{background:rgba(0,0,0,.12);color:#1d1d1f}
+.render-body{background:#eef4f8;display:grid;place-items:center;overflow:auto}
+.render-body img{display:block;width:100%;height:auto;max-height:73vh;object-fit:contain;background:#eef4f8}
+.render-foot{padding:10px 16px;background:#fff;border-top:1px solid rgba(0,0,0,.05);font-size:9.5px;line-height:1.6;color:#7b8794}
+@media (max-width:700px){
+  .render-modal{padding:10px}
+  .render-card{width:96vw;border-radius:16px}
+  .render-head{flex-wrap:wrap;gap:8px;padding:10px 12px}
+  .render-title span{display:none}
+  .render-tabs{order:3;width:100%}
+  .render-tabs button{flex:1}
+  .render-body img{max-height:62vh}
+  .render-foot{font-size:9px;padding:8px 12px}
+}
 </style>
 </head>
 <body>
@@ -1330,6 +1380,7 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
             <button type="button" data-dose="1.5">30</button>
             <em>mL</em>
           </div>
+          <button id="renderBtn" class="render-btn" type="button">3D 渲染</button>
           <span class="mode">拖拽布置</span>
         </div>
       </div>
@@ -1413,6 +1464,26 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
     </ul>
     <div class="tip">试试：乙酸 + 乙醇 + 少量硫酸，用酒精灯加热 → 果香乙酸乙酯；高锰酸钾 + 硫酸亚铁 + 稀硫酸 → 紫色褪去；银氨溶液 + 乙醛，温水浴 → 银镜。</div>
     <button class="btn help-close" id="helpClose" type="button">开始实验</button>
+  </div>
+</div>
+
+<div id="renderModal" class="render-modal" aria-hidden="true">
+  <div class="render-card" role="dialog" aria-modal="true" aria-label="3D 渲染预览">
+    <div class="render-head">
+      <div class="render-title">
+        <b>NB 原始渲染 · 自绘 3D</b>
+        <span>按 NB 的玻璃材质、布光和台面语言重绘</span>
+      </div>
+      <div class="render-tabs">
+        <button type="button" class="on" data-render="white">白底 3D</button>
+        <button type="button" data-render="dark">深色原版</button>
+      </div>
+      <button class="render-close" id="renderClose" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="render-body">
+      <img id="renderImg" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/WZ4lbmUiuo1rPixkcBTcFusCnkb" alt="白色实验台 3D 渲染" />
+    </div>
+    <div class="render-foot">这是按 NB 原始渲染的材质与布光自己绘制的 3D 概念图，不是 NB 原始模型或截图；交互实验仍在原实验台进行。</div>
   </div>
 </div>
 
@@ -4936,6 +5007,38 @@ function init(){
   $('helpClose').addEventListener('click', function(){ $('help').classList.remove('open'); });
   $('help').addEventListener('click', function(e){
     if(e.target && e.target.id==='help') $('help').classList.remove('open');
+  });
+
+  const RENDER_WHITE='https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/WZ4lbmUiuo1rPixkcBTcFusCnkb';
+  const RENDER_DARK='https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/KZQObsrsNoC8Ulx9ueWcSCFunSh';
+  function setRender(kind){
+    $('renderImg').src = kind==='dark' ? RENDER_DARK : RENDER_WHITE;
+    document.querySelectorAll('.render-tabs button').forEach(function(btn){
+      btn.classList.toggle('on', btn.getAttribute('data-render')===kind);
+    });
+  }
+  $('renderBtn').addEventListener('click', function(){
+    document.body.classList.add('render-open');
+    $('renderModal').setAttribute('aria-hidden','false');
+  });
+  $('renderClose').addEventListener('click', function(){
+    document.body.classList.remove('render-open');
+    $('renderModal').setAttribute('aria-hidden','true');
+  });
+  $('renderModal').addEventListener('click', function(e){
+    if(e.target && e.target.id==='renderModal'){
+      document.body.classList.remove('render-open');
+      $('renderModal').setAttribute('aria-hidden','true');
+    }
+  });
+  document.querySelectorAll('.render-tabs button').forEach(function(btn){
+    btn.addEventListener('click', function(){ setRender(btn.getAttribute('data-render')); });
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape' && document.body.classList.contains('render-open')){
+      document.body.classList.remove('render-open');
+      $('renderModal').setAttribute('aria-hidden','true');
+    }
   });
 
   requestAnimationFrame(frame);
