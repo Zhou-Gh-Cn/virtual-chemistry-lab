@@ -90,7 +90,7 @@ npm install
 npm run build:3d
 ```
 
-构建脚本会把 `src/stage3d.js` 打包到 `web/js/stage3d.bundle.js`。只改 UI/化学逻辑时直接编辑 `web/js/app.js` 和 `web/css/*.css`，不需要重新打包。
+构建脚本会把 `src/stage3d.js` 打包到 `web/js/stage3d.bundle.js`。只改 UI/化学逻辑时编辑 `src/app.js` 和 `src/css/*.css`，再执行 `npm run build:web`；不要直接改 `web/` 下的压缩产物。
 
 ## 模拟范围
 
