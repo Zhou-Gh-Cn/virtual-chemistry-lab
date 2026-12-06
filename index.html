@@ -1163,7 +1163,120 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
   .beakers{display:flex;position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;justify-content:flex-start;align-items:flex-start;padding:6px 10px 0;pointer-events:auto}
   .beaker-card{position:relative!important;left:auto!important;top:auto!important;flex:0 0 auto;cursor:default;touch-action:auto}
 }
-</style>
+
+/* ============================================================
+   白色实验台主题：亮面实验桌 + 浅色玻璃器皿
+   ============================================================ */
+#bench{
+  border-color:rgba(100,130,160,.18);
+  background:
+    radial-gradient(900px 380px at 50% 105%,rgba(70,150,255,.055),transparent 72%),
+    linear-gradient(180deg,#ffffff 0%,#fbfcfd 52%,#f4f7f9 100%);
+  box-shadow:0 18px 44px rgba(40,70,100,.12);
+}
+#bench::before{opacity:.76;background-image:linear-gradient(rgba(60,100,140,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(60,100,140,.055) 1px,transparent 1px);background-size:32px 32px}
+#bench::after{height:120px;background:linear-gradient(180deg,transparent,rgba(60,100,140,.10))}
+.bench-top .tag{color:#6f7f8e}
+.bench-top .tag i{background:linear-gradient(90deg,#0a84ff,transparent)}
+.bench-top .mode{color:#0066cc;border-color:rgba(10,132,255,.30);background:rgba(10,132,255,.08)}
+.dose-ctrl{color:#74828f}
+.dose-ctrl button{background:rgba(70,110,145,.07);color:#3c4c5b}
+.dose-ctrl button:hover{color:#0066cc;border-color:rgba(10,132,255,.35)}
+.dose-ctrl button.on{background:#0a84ff;border-color:#0a84ff;color:#fff}
+.dose-ctrl em{color:#91a0ad}
+.desk{
+  border-color:rgba(100,130,160,.20);border-bottom-color:rgba(50,150,225,.38);
+  background:
+    radial-gradient(720px 260px at 50% 0%,rgba(70,160,255,.055),transparent 70%),
+    linear-gradient(180deg,#ffffff 0%,#f8fbfd 58%,#f0f5f8 100%);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -36px 60px rgba(70,110,145,.06),0 12px 28px rgba(40,70,100,.12),0 1px 0 rgba(70,160,230,.18);
+}
+.desk::before{opacity:.78;background-image:repeating-linear-gradient(90deg,rgba(70,110,145,.05) 0 1px,transparent 1px 9px),repeating-linear-gradient(90deg,rgba(40,80,120,.035) 0 2px,transparent 2px 21px),radial-gradient(500px 100px at 18% 78%,rgba(10,132,255,.04),transparent 75%)}
+.desk::after{height:16px;background:linear-gradient(180deg,transparent,rgba(60,100,140,.12)),linear-gradient(90deg,transparent,rgba(10,132,255,.42),transparent);background-size:100% 100%,58% 1px;background-position:center bottom,center bottom;background-repeat:no-repeat;border-top:1px solid rgba(60,100,140,.08)}
+.desk-mat{left:3.5%;right:3.5%;top:5%;bottom:10%;border-radius:16px;border:1px solid rgba(80,120,150,.12);background:linear-gradient(180deg,rgba(255,255,255,.55),rgba(215,230,242,.20));box-shadow:inset 0 0 70px rgba(65,105,140,.05),0 1px 0 rgba(255,255,255,.85)}
+.desk-mat::before{background-image:linear-gradient(rgba(60,100,140,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(60,100,140,.055) 1px,transparent 1px);background-size:32px 32px}
+.desk-caption{color:#7b8794}
+.desk-caption i{background:rgba(70,110,145,.32)}
+.desk-status{color:#9aa6b2}
+.bench-foot{color:#7b8794}
+.bench-foot i{background:rgba(70,110,145,.26)}
+#bench .apparatus{filter:drop-shadow(0 5px 4px rgba(30,60,90,.18)) drop-shadow(0 10px 12px rgba(30,60,90,.08))}
+#bench .apparatus .app-inner{filter:drop-shadow(0 4px 3px rgba(35,65,90,.14))}
+#bench .apparatus[data-heating="true"] .app-inner{filter:drop-shadow(0 4px 3px rgba(35,65,90,.14)) drop-shadow(0 0 7px rgba(255,140,55,.30))}
+#bench .apparatus[data-hot="true"] .app-inner{filter:drop-shadow(0 4px 3px rgba(35,65,90,.14)) drop-shadow(0 0 10px rgba(255,132,46,.44))}
+#bench .apparatus.selected .app-inner{filter:drop-shadow(0 4px 3px rgba(35,65,90,.14)) drop-shadow(0 0 9px rgba(10,132,255,.42))}
+#bench .apparatus.assembled .app-inner{filter:drop-shadow(0 4px 3px rgba(35,65,90,.14)) drop-shadow(0 0 10px rgba(10,132,255,.28))}
+#bench .apparatus.snap-target .app-inner{filter:drop-shadow(0 4px 3px rgba(35,65,90,.14)) drop-shadow(0 0 16px rgba(10,132,255,.95))}
+#bench .apparatus.tube-linked .app-inner{filter:drop-shadow(0 4px 3px rgba(35,65,90,.14)) drop-shadow(0 0 9px rgba(100,210,255,.48))}
+#bench .apparatus .app-label{color:#40505f;text-shadow:0 1px 2px rgba(255,255,255,.9);opacity:.78}
+#bench .apparatus[data-heating="true"] .app-label,#bench .apparatus[data-hot="true"] .app-label{color:#9a5b16;text-shadow:0 1px 2px #fff}
+#bench .beaker-card{background:transparent}
+#bench .beaker-card:hover{background:rgba(10,132,255,.035)}
+#bench .beaker-card.selected{border-color:rgba(10,132,255,.62);background:rgba(10,132,255,.06);box-shadow:0 0 0 1px rgba(10,132,255,.16),0 12px 28px rgba(30,70,110,.12)}
+#bench .beaker-card.selected canvas{filter:drop-shadow(0 6px 5px rgba(30,60,90,.16)) drop-shadow(0 0 10px rgba(10,132,255,.14))}
+#bench .beaker-card canvas{filter:drop-shadow(0 6px 5px rgba(30,60,90,.14))}
+#bench .beaker-card.dragging-card{background:rgba(10,132,255,.10)}
+#bench .beaker-card.drop{border-color:#0a84ff;background:rgba(10,132,255,.10);box-shadow:0 0 24px rgba(10,132,255,.16)}
+#bench .beaker-card.snap-target{border-color:#0a84ff;background:rgba(100,210,255,.10);box-shadow:0 0 0 1px rgba(10,132,255,.22),0 0 28px rgba(10,132,255,.15)}
+#bench .beaker-card.heating{border-color:rgba(255,159,10,.42);background:rgba(255,159,10,.06);box-shadow:0 0 26px rgba(255,159,10,.08)}
+#bench .b-head .tag{color:#74828f}
+#bench .b-head .tag b{color:#243746}
+#bench .b-grip{color:#71808e}
+#bench .b-head .b-temp{color:#74828f}
+#bench .b-meta{color:#74828f}
+#bench .b-meta .vol{color:#243746}
+#bench .b-actions{opacity:.55}
+#bench .beaker-card:hover .b-actions,#bench .beaker-card.selected .b-actions{opacity:1}
+#bench .b-actions button{background:rgba(65,105,140,.08);color:#40505f}
+#bench .b-actions button:hover{background:rgba(10,132,255,.14);color:#0066cc}
+#bench .b-actions button.on{background:rgba(255,159,10,.16);color:#9a5b00}
+#bench .tube-rim,#bench .flask-rim,#bench .conical-rim,#bench .gasjar-plate{
+  border-color:rgba(52,92,121,.58);
+  background:linear-gradient(180deg,rgba(241,250,255,.94),rgba(170,204,224,.52));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 1px 2px rgba(40,70,90,.14);
+}
+#bench .tube-body,#bench .flask-body,#bench .conical-body,#bench .gasjar-body{
+  border-color:rgba(52,92,121,.58);
+  background:linear-gradient(155deg,rgba(255,255,255,.72),rgba(176,207,226,.34));
+  box-shadow:inset 0 0 16px rgba(255,255,255,.78),0 5px 10px rgba(40,70,90,.14);
+}
+#bench .gasjar-body::before,#bench .flask-body::before{background:linear-gradient(180deg,rgba(62,115,150,.58),transparent)}
+#bench .gasjar-body{background:linear-gradient(155deg,rgba(255,255,255,.46),rgba(145,184,210,.38));border-color:rgba(42,78,105,.62);box-shadow:inset 0 0 18px rgba(255,255,255,.50),0 5px 10px rgba(40,70,90,.15)}
+#bench .gasjar-body::after{background:linear-gradient(180deg,transparent,rgba(65,120,155,.20))}
+#bench .flask-body::after,#bench .conical-body::after,#bench .tube-body::after{box-shadow:inset 5px 0 10px rgba(255,255,255,.8),inset -6px 0 12px rgba(45,95,130,.15)}
+#bench .tube-liq,#bench .flask-liq,#bench .conical-liq{filter:saturate(1.05) brightness(.98)}
+#bench .vessel-steam i{background:linear-gradient(180deg,rgba(90,140,170,0),rgba(90,140,170,.58) 34%,rgba(90,140,170,.05));box-shadow:0 0 9px rgba(80,130,160,.16);filter:blur(1.25px)}
+#bench .vessel-cond{background:rgba(80,135,170,.50);box-shadow:0 0 4px rgba(70,120,155,.25)}
+#bench .vessel-marks{background:repeating-linear-gradient(180deg,rgba(65,110,140,.30) 0 1px,transparent 1px 9px)}
+#bench .vessel-bubble{background:rgba(255,255,255,.35);border-color:rgba(65,120,155,.55);box-shadow:0 0 0 1px rgba(255,255,255,.6),0 0 5px rgba(65,130,170,.35)}
+#bench .tube-port i{border-color:rgba(10,132,255,.55);background:rgba(255,255,255,.78);box-shadow:0 0 10px rgba(10,132,255,.14)}
+#bench .tube-port span{color:#2d5f86;background:rgba(255,255,255,.82);border:1px solid rgba(10,132,255,.16)}
+#bench .gasjar-read{color:#2d5f86;background:rgba(255,255,255,.82);border:1px solid rgba(10,132,255,.16)}
+#bench .lamp-base{background:linear-gradient(180deg,#3d596d,#14232f);border-color:rgba(90,170,220,.42);box-shadow:0 0 14px rgba(10,132,255,.10),0 4px 8px rgba(20,50,70,.24)}
+#bench .stand-base{background:linear-gradient(180deg,#3d596d,#14232f);border-color:rgba(90,170,220,.44);box-shadow:0 0 16px rgba(10,132,255,.10),0 5px 10px rgba(20,50,70,.24)}
+#bench .stand-base::after{background:linear-gradient(90deg,transparent,rgba(100,210,255,.85),transparent);opacity:.65}
+#bench .stand-rod{background:linear-gradient(90deg,#3f5668,#d6e3ec 38%,#7f94a4 70%,#2e4352);box-shadow:1px 0 2px rgba(20,50,70,.28)}
+#bench .stand-clamp{background:linear-gradient(180deg,#c2d1dc,#53687a);box-shadow:0 1px 2px rgba(20,50,70,.28)}
+#bench .stand-tube{border-color:rgba(52,92,121,.55);background:linear-gradient(155deg,rgba(255,255,255,.55),rgba(176,207,226,.25))}
+#bench .rack-base{background:linear-gradient(180deg,#c7d4df,#8e9daa);border-color:rgba(52,92,121,.32);box-shadow:0 5px 10px rgba(20,50,70,.20)}
+#bench .rack-top{background:linear-gradient(180deg,#e3ebf2,#aab9c5);border-color:rgba(52,92,121,.30)}
+#bench .rack-tube{border-color:rgba(52,92,121,.55);background:linear-gradient(155deg,rgba(255,255,255,.55),rgba(176,207,226,.25))}
+#bench .glass-rod{background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(128,176,204,.58) 55%,rgba(52,96,127,.32));box-shadow:0 2px 4px rgba(30,60,90,.20),0 0 8px rgba(70,150,200,.10)}
+#bench .glass-rod::after{background:rgba(255,255,255,.95)}
+#bench .dish-bowl{border-color:rgba(52,92,121,.55);background:linear-gradient(180deg,rgba(255,255,255,.62),rgba(176,207,226,.30));box-shadow:0 3px 7px rgba(30,60,90,.18),inset 0 0 10px rgba(255,255,255,.55)}
+#bench .dish-steam::before,#bench .dish-steam::after{border-left-color:rgba(80,130,160,.55)}
+#bench .trough-body{border-color:rgba(52,92,121,.55);background:linear-gradient(155deg,rgba(255,255,255,.60),rgba(176,207,226,.28));box-shadow:0 4px 8px rgba(30,60,90,.16)}
+#bench .trough-body::before{background:rgba(255,255,255,.85)}
+#bench .dropper-stem{border-color:rgba(52,92,121,.55);background:linear-gradient(90deg,rgba(255,255,255,.60),rgba(176,207,226,.28));box-shadow:0 2px 4px rgba(30,60,90,.16)}
+#bench .dropper-stem::after{background:rgba(52,96,127,.42)}
+#bench .cylinder-body{border-color:rgba(52,92,121,.55);background:linear-gradient(155deg,rgba(255,255,255,.62),rgba(176,207,226,.28));box-shadow:inset 0 0 10px rgba(255,255,255,.55),0 3px 6px rgba(30,60,90,.14)}
+#bench .cylinder-lines{background:repeating-linear-gradient(180deg,rgba(52,94,124,.34) 0 1px,transparent 1px 11px)}
+#bench .thermo-stem{border-color:rgba(52,92,121,.55);background:rgba(255,255,255,.48)}
+#bench .cylinder-read,#bench .thermo-read{color:#4a657a}
+#bench .apparatus.assembled .app-label{opacity:.70}
+#bench .apparatus.assembled.assembly-root .app-label{opacity:.82}
+#bench .apparatus.assembled:hover .app-label,#bench .apparatus.assembled.selected .app-label{opacity:1}
+#bench .app-gasjar .app-label,#bench .app-cylinder .app-label,#bench .app-thermometer .app-label{opacity:.78}
 </style>
 </head>
 <body>
@@ -2209,7 +2322,7 @@ function drawSteam(ctx, b, now){
     ctx.beginPath();
     ctx.moveTo(x,y0);
     ctx.bezierCurveTo(x-4,y0-10,x+5,y0-19,x+1+sway*.25,y0-31);
-    ctx.strokeStyle='rgba(236,250,255,'+(0.16+i*0.035)+')';
+    ctx.strokeStyle='rgba(76,124,154,'+(0.16+i*0.035)+')';
     ctx.lineWidth=1.25+i*.22;
     ctx.stroke();
   }
@@ -2223,8 +2336,8 @@ function drawBeaker(b, now){  const ctx=b.ctx;
 
   const cx=BX+BW/2;
   const sg=ctx.createRadialGradient(cx,BB+5,2,cx,BB+5,BW*0.52);
-  sg.addColorStop(0,'rgba(0,0,0,.42)');
-  sg.addColorStop(1,'rgba(0,0,0,0)');
+  sg.addColorStop(0,'rgba(35,65,88,.22)');
+  sg.addColorStop(1,'rgba(35,65,88,0)');
   ctx.fillStyle=sg;
   ctx.beginPath(); ctx.ellipse(cx,BB+5,BW*0.50,8,0,0,Math.PI*2); ctx.fill();
 
@@ -2261,11 +2374,11 @@ function drawBeaker(b, now){  const ctx=b.ctx;
 
   bodyPath(ctx);
   const gg=ctx.createLinearGradient(BX,0,BX+BW,0);
-  gg.addColorStop(0,'rgba(175,215,255,.14)');
-  gg.addColorStop(.45,'rgba(165,205,250,.035)');
-  gg.addColorStop(1,'rgba(165,215,255,.12)');
+  gg.addColorStop(0,'rgba(214,238,250,.52)');
+  gg.addColorStop(.45,'rgba(236,248,254,.30)');
+  gg.addColorStop(1,'rgba(198,230,246,.42)');
   ctx.fillStyle=gg; ctx.fill();
-  ctx.strokeStyle='rgba(186,225,255,.46)'; ctx.lineWidth=1.35; ctx.stroke();
+  ctx.strokeStyle='rgba(52,96,127,.58)'; ctx.lineWidth=1.45; ctx.stroke();
 
   /* 杯口左侧的倾倒嘴，让玻璃杯轮廓更接近真实烧杯 */
   ctx.beginPath();
@@ -2274,18 +2387,18 @@ function drawBeaker(b, now){  const ctx=b.ctx;
   ctx.quadraticCurveTo(BX-2, BT+5, BX+4, BT+11);
   ctx.closePath();
   const spoutG=ctx.createLinearGradient(BX-9,0,BX+4,0);
-  spoutG.addColorStop(0,'rgba(175,220,255,.20)');
-  spoutG.addColorStop(1,'rgba(120,185,235,.05)');
+  spoutG.addColorStop(0,'rgba(210,238,250,.62)');
+  spoutG.addColorStop(1,'rgba(160,205,228,.24)');
   ctx.fillStyle=spoutG; ctx.fill();
-  ctx.strokeStyle='rgba(186,225,255,.40)'; ctx.lineWidth=1.1; ctx.stroke();
+  ctx.strokeStyle='rgba(52,96,127,.56)'; ctx.lineWidth=1.1; ctx.stroke();
 
   /* 玻璃侧壁的冷光折射，液体绘制前铺一层 */
   ctx.save(); bodyPath(ctx); ctx.clip();
   const edgeG=ctx.createLinearGradient(BX,0,BX+BW,0);
-  edgeG.addColorStop(0,'rgba(190,235,255,.22)');
-  edgeG.addColorStop(.10,'rgba(170,225,255,.035)');
-  edgeG.addColorStop(.88,'rgba(150,210,250,.025)');
-  edgeG.addColorStop(1,'rgba(145,215,255,.18)');
+  edgeG.addColorStop(0,'rgba(255,255,255,.80)');
+  edgeG.addColorStop(.10,'rgba(190,225,242,.10)');
+  edgeG.addColorStop(.88,'rgba(170,210,232,.08)');
+  edgeG.addColorStop(1,'rgba(255,255,255,.56)');
   ctx.fillStyle=edgeG; ctx.fillRect(BX,BT,BW,BB-BT);
   ctx.restore();
 
@@ -2413,15 +2526,15 @@ function drawBeaker(b, now){  const ctx=b.ctx;
       const xx=bu.x + Math.sin(now*0.0038+bu.ph)*2.1;
       ctx.beginPath();
       ctx.arc(xx, bu.y, bu.r, 0, Math.PI*2);
-      ctx.fillStyle='rgba(255,255,255,.17)';
-      ctx.strokeStyle='rgba(255,255,255,.70)';
+      ctx.fillStyle='rgba(70,130,165,.10)';
+      ctx.strokeStyle='rgba(70,130,165,.52)';
       ctx.lineWidth=1.0;
       ctx.fill(); ctx.stroke();
     }
 
     if(b.fizz>0.25){
       ctx.globalAlpha=Math.min(.55, .12+b.fizz*.06);
-      ctx.fillStyle='rgba(255,255,255,.55)';
+      ctx.fillStyle='rgba(70,130,165,.38)';
       for(let k=0;k<11;k++){
         const fx=IX+8+((k*37)%Math.max(10,Math.floor(IW-16))) + Math.sin(now*0.003+k*1.7)*2;
         const fy=surf+1.2+Math.cos(now*0.005+k*2.1)*1.8;
@@ -2448,7 +2561,7 @@ function drawBeaker(b, now){  const ctx=b.ctx;
     if(Object.keys(b.solids).length===0){
       ctx.save();
       bodyPath(ctx); ctx.clip();
-      ctx.fillStyle='rgba(170,205,255,.14)';
+      ctx.fillStyle='rgba(52,94,124,.56)';
       ctx.font='10px "Segoe UI","PingFang SC",sans-serif';
       ctx.textAlign='center';
       ctx.fillText('空烧杯', IX+IW/2, IB-16);
@@ -2464,31 +2577,31 @@ function drawBeaker(b, now){  const ctx=b.ctx;
 
   ctx.beginPath();
   ctx.ellipse(cx, BT+2, BW/2-3, 7.4, 0, 0, Math.PI*2);
-  ctx.fillStyle='rgba(6,16,27,.58)'; ctx.fill();
+  ctx.fillStyle='rgba(194,214,226,.42)'; ctx.fill();
   const rimG=ctx.createLinearGradient(BX,0,BX+BW,0);
-  rimG.addColorStop(0,'rgba(150,218,255,.62)');
-  rimG.addColorStop(.48,'rgba(220,248,255,.42)');
-  rimG.addColorStop(1,'rgba(120,196,245,.55)');
-  ctx.strokeStyle=rimG; ctx.lineWidth=1.7; ctx.stroke();
+  rimG.addColorStop(0,'rgba(48,92,122,.78)');
+  rimG.addColorStop(.48,'rgba(92,140,168,.62)');
+  rimG.addColorStop(1,'rgba(42,84,114,.72)');
+  ctx.strokeStyle=rimG; ctx.lineWidth=1.8; ctx.stroke();
 
   ctx.beginPath();
   ctx.ellipse(cx, BT+2.4, BW/2-7.5, 5.1, 0, 0, Math.PI*2);
-  ctx.strokeStyle='rgba(165,224,255,.30)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.strokeStyle='rgba(64,110,140,.50)'; ctx.lineWidth=1; ctx.stroke();
 
   ctx.beginPath();
   ctx.ellipse(cx, BB-2.5, BW/2-5, 4.2, 0, 0, Math.PI*2);
-  ctx.strokeStyle='rgba(146,210,246,.28)'; ctx.lineWidth=1.1; ctx.stroke();
+  ctx.strokeStyle='rgba(58,102,132,.55)'; ctx.lineWidth=1.1; ctx.stroke();
 
   ctx.save();
   const hl=ctx.createLinearGradient(BX+6,0,BX+15,0);
-  hl.addColorStop(0,'rgba(255,255,255,.30)');
+  hl.addColorStop(0,'rgba(255,255,255,.86)');
   hl.addColorStop(1,'rgba(255,255,255,0)');
   rrect(ctx, BX+6, BT+18, 7, 112, 3.5);
   ctx.fillStyle=hl; ctx.fill();
 
   const hl2=ctx.createLinearGradient(BX+BW-15,0,BX+BW-8,0);
-  hl2.addColorStop(0,'rgba(255,255,255,0)');
-  hl2.addColorStop(1,'rgba(255,255,255,.16)');
+  hl2.addColorStop(0,'rgba(84,132,160,0)');
+  hl2.addColorStop(1,'rgba(84,132,160,.24)');
   rrect(ctx, BX+BW-14, BT+24, 6, 96, 3);
   ctx.fillStyle=hl2; ctx.fill();
   ctx.restore();
@@ -2498,17 +2611,17 @@ function drawBeaker(b, now){  const ctx=b.ctx;
   ctx.textAlign='right';
   for(let v=50; v<=250; v+=50){
     const y=IB-(IB-IT)*(v/MAX_VOL);
-    ctx.strokeStyle='rgba(205,230,255,.20)';
+    ctx.strokeStyle='rgba(52,94,124,.44)';
     ctx.lineWidth=1;
     ctx.beginPath(); ctx.moveTo(BX+BW-16,y); ctx.lineTo(BX+BW-5,y); ctx.stroke();
-    ctx.fillStyle='rgba(205,230,255,.26)';
+    ctx.fillStyle='rgba(52,94,124,.60)';
     ctx.fillText(String(v), BX+BW-19, y+2.5);
   }
   ctx.restore();
   ctx.save();
   ctx.font='7.5px "Cascadia Code",Consolas,monospace';
   ctx.textAlign='center';
-  ctx.fillStyle='rgba(185,226,255,.30)';
+  ctx.fillStyle='rgba(52,94,124,.62)';
   ctx.fillText('250 mL', cx, BB-11);
   ctx.restore();
 }
