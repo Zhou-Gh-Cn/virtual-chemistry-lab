@@ -315,6 +315,7 @@ const EQUIPMENT = [
   {id:'crucible',name:'坩埚',   en:'CRUCIBLE', cat:'加热', spec:'30 mL', desc:'点击开合坩埚盖，用于高温灼烧固体'},
   {id:'balance', name:'托盘天平',en:'BALANCE', cat:'辅助', spec:'200 g', desc:'点击查看称量提示，演示固体称量'},
   {id:'gasjar',  name:'集气瓶', en:'GAS JAR',  cat:'收集', spec:'250 mL', desc:'点击从有气体的烧杯收集气体；再点倒空；选中后可加热'},
+  {id:'stopper', name:'橡胶塞', en:'STOPPER',  cat:'收集', spec:'1 孔 · 24/29', desc:'拖到试管、烧瓶、锥形瓶、三颈瓶或集气瓶口密封；点击塞紧或拔出'},
   {id:'delivery',name:'导管',   en:'TUBING',   cat:'收集', spec:'8 mm', desc:'两端分别连接烧杯、集气瓶、水槽、试管或烧瓶'},
   {id:'trough',  name:'水槽',   en:'TROUGH',   cat:'收集', spec:'500 mL', desc:'点击注水/排水，可配合集气瓶排水集气'},
   {id:'spoon',   name:'燃烧匙', en:'SPOON',    cat:'加热', spec:'10 mL', desc:'点击取少量固体，放在酒精灯上灼烧'},
@@ -345,6 +346,11 @@ const ASSEMBLY_RULES = [
   {id:'lamp-tripod', child:'lamp', targets:['tripod','stand'], dxPx:0, dyPx:0, label:'酒精灯'},
   {id:'spoon-lamp', child:'spoon', targets:['lamp'], dxPx:0, dyPx:-66, label:'燃烧匙'},
   {id:'gasjar-trough', child:'gasjar', targets:['trough'], dxPx:0, dyPx:-10, label:'集气瓶'},
+  {id:'stopper-tube', child:'stopper', targets:['tube'], dxPx:0, dyPx:-86, requiresAbsent:'stopper', label:'橡胶塞'},
+  {id:'stopper-flask', child:'stopper', targets:['flask'], dxPx:0, dyPx:-92, requiresAbsent:'stopper', label:'橡胶塞'},
+  {id:'stopper-conical', child:'stopper', targets:['conical'], dxPx:0, dyPx:-90, requiresAbsent:'stopper', label:'橡胶塞'},
+  {id:'stopper-three', child:'stopper', targets:['three'], dxPx:0, dyPx:-98, requiresAbsent:'stopper', label:'橡胶塞'},
+  {id:'stopper-gasjar', child:'stopper', targets:['gasjar'], dxPx:0, dyPx:-82, requiresAbsent:'stopper', label:'橡胶塞'},
   {id:'flask-gauze', child:'flask', targets:['gauze'], dxPx:0, dyPx:-48, label:'圆底烧瓶'},
   {id:'flask-tripod', child:'flask', targets:['tripod'], dxPx:0, dyPx:-104, requiresAbsent:'gauze', label:'圆底烧瓶'},
   {id:'conical-gauze', child:'conical', targets:['gauze'], dxPx:0, dyPx:-42, label:'锥形瓶'},
@@ -372,6 +378,7 @@ const EQUIP_ICONS = {
   crucible:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h24l-3 16H15L12 20zM10 20h28M16 14h16M18 14v6M30 14v6"/></svg>',
   balance:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M24 12v24M12 36h24M9 19h30M9 19l-4 8h8l-4-8zM39 19l-4 8h8l-4-8z"/></svg>',
   gasjar:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12h18M17 12v25c0 4 3 6 7 6s7-2 7-6V12M14 12h20M18 7h12"/><path d="M18 29h12M18 34h12M18 24h12"/></svg>',
+  stopper:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 9h18l4 12H11L15 9z"/><path d="M13 21h22l-3 18H16l-3-18z"/><ellipse cx="24" cy="11" rx="3" ry="1.8"/><path d="M24 12v19M20 35h8"/></svg>',
   delivery:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18h27c7 0 10 4 10 11v10M8 15h24c9 0 13 6 13 14"/><path d="M5 18v-3M42 39v3"/></svg>',
   dropper:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M24 5c5 0 8 4 8 9v15c0 6-4 10-8 10s-8-4-8-10V14c0-5 3-9 8-9z"/><path d="M24 39v4M21 9h6M19 17h10M18 25h12"/></svg>',
   trough:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h34v19c0 3-3 5-6 5H13c-3 0-6-2-6-5V18z"/><path d="M10 27c4-3 8 3 12 0s8 3 12 0 4 1 7 0M7 18h34"/></svg>',
@@ -2540,7 +2547,7 @@ function makeApp(kind,x,y,extra){
     uid:'ap'+(++state.appSeq), kind:kind,
     x:Math.max(4,Math.min(96,x||50)), y:Math.max(8,Math.min(94,y||80)),
     lit:false, lid:false, water:false, vol:0, sample:null, gas:null, reading:'', hot:false, residue:false, steam:false, lastDishUI:0,
-    temp:25, heatManual:false, heatLamp:false, heating:false, boiling:false, lastHeatUI:0,
+    temp:25, heatManual:false, heatLamp:false, heating:false, boiling:false, lastHeatUI:0, sealed:false,
     flowing:false, gasLogFor:null,
     parentUid:null, assemblyRule:'', tubeA:null, tubeB:null, freeA:null, freeB:null
   }, extra||{});
@@ -2628,6 +2635,7 @@ function appGroupTitle(a){
   const root=appRoot(a);
   [root].concat(appDescendants(root)).forEach(function(x){ kinds.add(x.kind); });
   if(kinds.has('tripod') || kinds.has('gauze') || kinds.has('lamp') || kinds.has('dish') || kinds.has('crucible') || kinds.has('spoon')) return '加热台';
+  if(kinds.has('stopper')) return '密封装置';
   if(kinds.has('gasjar') || kinds.has('trough') || kinds.has('delivery')) return '集气装置';
   if(kinds.has('rack')) return '试管架';
   if(kinds.has('stand')) return '铁架台';
@@ -3068,6 +3076,10 @@ function assembleApp(a, target, rule){
   a.assemblyRule=rule.id;
   a.x=Math.max(4,Math.min(96,assemblyPosition(target, rule).x));
   a.y=Math.max(8,Math.min(94,assemblyPosition(target, rule).y));
+  if(a.kind==='stopper'){
+    target.sealed=true;
+    a.sealed=true;
+  }
   const dx=a.x-oldX, dy=a.y-oldY;
   appDescendants(a).forEach(function(child){
     child.x=Math.max(4,Math.min(96,child.x+dx));
@@ -3076,8 +3088,9 @@ function assembleApp(a, target, rule){
   renderApparatus();
   updateLampHeating();
   updateDeskStatus();
+  renderInfo();
   const title=target.isBeaker ? ('导管 · 烧杯 '+target.beaker.name) : appGroupTitle(a);
-  toast('已自动组装 · '+title);
+  toast(a.kind==='stopper'?('已塞紧「'+appDisplayName(target)+'」 · 点击橡胶塞可拔出'):('已自动组装 · '+title));
   log(null,'器材自动组装：'+title,'','sys');
 }
 function tryAssemble(a){
@@ -3182,6 +3195,8 @@ function apparatusInner(a){
         '<path class="shine" d="M10 12h41c13 0 21 8 21 21"/>'+
         '<path class="glass" d="M7 17v-5M67 49v5"/>'+
         '</svg>';
+    case 'stopper':
+      return '<div class="stopper-top"><i></i></div><div class="stopper-body"></div>';
     case 'dropper':
       return '<div class="dropper-bulb"></div><div class="dropper-stem"></div><i class="dropper-drop"></i>';
     case 'trough':
@@ -3223,10 +3238,12 @@ function renderApparatus(){
     el.classList.toggle('has-tube', a.kind==='stand' && kids.some(function(k){ return k.kind==='tube'; }));
     el.classList.toggle('assembly-root', kids.length>0);
     el.classList.toggle('beaker-linked', !!beakerParent);
+    el.classList.toggle('sealed', !!a.sealed);
     el.dataset.uid=a.uid;
     el.dataset.kind=a.kind;
     el.dataset.lit=a.lit?'true':'false';
     el.dataset.lid=a.lid?'true':'false';
+    el.dataset.sealed=a.sealed?'true':'false';
     el.dataset.steam=a.steam?'true':'false';
     el.dataset.hot=a.hot?'true':'false';
     el.dataset.heating=a.heating?'true':'false';
@@ -3242,15 +3259,16 @@ function renderApparatus(){
     if((a.kind==='gauze' || a.kind==='dish' || a.kind==='crucible' || a.kind==='spoon') && a.parentUid) z=7;
     if(kids.length) z=Math.max(z,3);
     el.style.zIndex=z;
-    const extra=(a.gas?(' · '+gasLabel(a.gas.id)):(a.reading?(' · '+a.reading):''))+appHeatExtra(a);
+    const extra=(a.sealed?(' · 已密封'):'')+(a.gas?(' · '+gasLabel(a.gas.id)):(a.reading?(' · '+a.reading):''))+appHeatExtra(a);
     const tubeText=(a.kind==='delivery' && (a.tubeA||a.tubeB))?(' · '+tubeTitle(a)):'';
     const display=appDisplayName(a);
     el.tabIndex=0;
     el.setAttribute('role','button');
-    el.setAttribute('aria-label',display+'，'+def.desc+(assembled?'，已组装':'')+'；拖动调整位置，按回车操作');
+    el.setAttribute('aria-label',display+'，'+def.desc+(assembled?'，已组装':'')+(a.sealed?'，已密封':'')+'；拖动调整位置，按回车操作');
     el.title=display+extra+tubeText+(beakerParent?(' · 连接烧杯 '+beakerParent.name):'')+(assembled?' · 已组装':'')+' · '+def.desc;
     el.innerHTML='<div class="app-inner">'+apparatusInner(a)+'</div>'+
-      (kids.length?'<div class="app-badge">组装 · '+appGroupTitle(a)+'</div>':
+      (kids.length?'<div class="app-badge">'+(a.sealed?'已密封 · ':'组装 · ')+appGroupTitle(a)+'</div>':
+       a.kind==='stopper'?'<div class="app-badge">'+(a.parentUid?'已塞紧':'待装')+'</div>':
        beakerParent?'<div class="app-badge">连接 · 烧杯 '+beakerParent.name+'</div>':'')+
       '<div class="app-label">'+display+extra+'</div>';
     if(a.kind==='delivery'){
@@ -3280,8 +3298,9 @@ function updateDeskStatus(){
   const mounted=state.apparatus.filter(function(a){ return !!a.parentUid; }).length;
   const linkedTubes=state.apparatus.filter(function(a){ return a.kind==='delivery' && a.tubeA && a.tubeB; }).length;
   const kinds=new Set(state.apparatus.map(function(a){ return a.kind; })).size;
+  const sealed=state.apparatus.filter(function(a){ return a.sealed && a.kind!=='stopper'; }).length;
   const count=mounted+linkedTubes;
-  el.textContent='桌面 '+state.apparatus.length+' 件器材'+(kinds?(' · '+kinds+' 类'):'')+(count?(' · 组装 '+count+' 件'):'')+(lit?(' · 酒精灯 '+lit+' 盏点燃'):'');
+  el.textContent='桌面 '+state.apparatus.length+' 件器材'+(kinds?(' · '+kinds+' 类'):'')+(count?(' · 组装 '+count+' 件'):'')+(sealed?(' · 密封 '+sealed+' 件'):'')+(lit?(' · 酒精灯 '+lit+' 盏点燃'):'');
 }
 
 function updateEquipCounts(){
@@ -3300,6 +3319,39 @@ function updateEquipCounts(){
   });
 }
 
+function refreshVesselSeal(uid){
+  const vessel=appByUid(uid);
+  if(!vessel) return;
+  vessel.sealed=appChildren(uid).some(function(k){ return k.kind==='stopper'; });
+}
+
+function toggleStopper(a){
+  const parent=appByUid(a.parentUid);
+  if(!parent){
+    toast('先把橡胶塞拖到试管、烧瓶或集气瓶口');
+    return;
+  }
+  if(parent.sealed){
+    parent.sealed=false;
+    a.sealed=false;
+    a.parentUid=null;
+    a.assemblyRule='';
+    a.x=Math.max(4,Math.min(96,parent.x+8));
+    a.y=Math.max(8,Math.min(94,parent.y+1));
+    renderApparatus();
+    renderInfo();
+    log(null,'拔出橡胶塞：'+appDisplayName(parent),'','sys');
+    toast('已拔出橡胶塞 · 可重新拖到容器口');
+  }else{
+    parent.sealed=true;
+    a.sealed=true;
+    renderApparatus();
+    renderInfo();
+    log(null,'塞紧橡胶塞：'+appDisplayName(parent),'','sys');
+    toast('已塞紧「'+appDisplayName(parent)+'」 · 点击橡胶塞可拔出');
+  }
+}
+
 function bindAppDrag(ev, el, a){
   if(ev.button!==0) return;
   if(ev.target.closest('button')) return;
@@ -3312,7 +3364,7 @@ function bindAppDrag(ev, el, a){
   const starts=dragSet.map(function(item){ return {a:item, x:item.x, y:item.y}; });
   const elMap=new Map();
   document.querySelectorAll('.apparatus').forEach(function(node){ elMap.set(node.dataset.uid,node); });
-  let moved=false, detached=false;
+  let moved=false, detached=false, detachedParent=null;
   state.selectedApp=a.uid;
   const apps=document.querySelectorAll('.apparatus');
   for(let i=0;i<apps.length;i++) apps[i].classList.toggle('selected', apps[i]===el);
@@ -3323,8 +3375,13 @@ function bindAppDrag(ev, el, a){
     if(Math.abs(dx)>0.45 || Math.abs(dy)>0.45) moved=true;
     if(!moved) return;
     if(!detached && a.parentUid){
+      detachedParent=appByUid(a.parentUid);
       a.parentUid=null;
       a.assemblyRule='';
+      if(a.kind==='stopper'){
+        a.sealed=false;
+        if(detachedParent) refreshVesselSeal(detachedParent.uid);
+      }
       detached=true;
     }
     starts.forEach(function(item){
@@ -3428,6 +3485,7 @@ function tubeBeakerForApp(app){
 }
 
 function collectGas(a){
+  if(a.sealed){ toast('集气瓶已密封，先点橡胶塞拔出'); return; }
   const tubeBeaker=tubeBeakerForApp(a);
   const viaTube=!!tubeBeaker;
   const b=tubeBeaker||state.beakers[state.selected];
@@ -3618,6 +3676,7 @@ function interactApp(a){
   const def=EQUIP_BY_ID[a.kind];
   if(!def) return;
   renderInfo();
+  if(a.kind==='stopper'){ toggleStopper(a); return; }
   if(a.kind==='lamp'){
     a.lit=!a.lit;
     renderApparatus();
@@ -3730,15 +3789,21 @@ function appHeatExtra(a){
 }
 function describeApparatus(a){
   if(!a) return '器材';
+  if(a.kind==='stopper'){
+    const p=appByUid(a.parentUid);
+    return p?('已塞紧 · '+appDisplayName(p)):'橡胶塞 · 拖到容器口密封';
+  }
   if(a.kind==='match') return a.lit?'火柴已划燃':'火柴 · 点击划燃';
   if(a.kind==='longfunnel') return a.vol>0?('待加入 · '+(a.sample&&a.sample.label||'液体')):'空漏斗 · 先在试剂架选液体';
   if(a.kind==='gasjar'){
-    if(a.gas) return '集气 · '+gasLabel(a.gas.id)+' · '+(a.gas.amount*1000).toFixed(0)+' mmol';
-    return a.heating?('空瓶加热 · '+a.temp.toFixed(1)+' °C'):'空瓶 · '+a.temp.toFixed(1)+' °C';
+    const seal=a.sealed?' · 已密封':'';
+    if(a.gas) return '集气 · '+gasLabel(a.gas.id)+' · '+(a.gas.amount*1000).toFixed(0)+' mmol'+seal;
+    return a.heating?('空瓶加热 · '+a.temp.toFixed(1)+' °C'+seal):('空瓶 · '+a.temp.toFixed(1)+' °C'+seal);
   }
   if(isVesselApp(a)){
-    if(a.vol<=0) return a.heating?('空瓶加热 · '+a.temp.toFixed(1)+' °C'):'空瓶 · '+a.temp.toFixed(1)+' °C';
-    return '液体 '+volText(a.vol)+' · '+a.temp.toFixed(1)+' °C'+(a.boiling?' · 沸腾':(a.steam?' · 水汽':''));
+    const seal=a.sealed?' · 已密封':'';
+    if(a.vol<=0) return a.heating?('空瓶加热 · '+a.temp.toFixed(1)+' °C'+seal):('空瓶 · '+a.temp.toFixed(1)+' °C'+seal);
+    return '液体 '+volText(a.vol)+' · '+a.temp.toFixed(1)+' °C'+(a.boiling?' · 沸腾':(a.steam?' · 水汽':''))+seal;
   }
   return EQUIP_BY_ID[a.kind]?EQUIP_BY_ID[a.kind].desc:'器材';
 }
@@ -3751,6 +3816,7 @@ function emptyVessel(a){
 }
 function sampleVessel(a, amount){
   if(!isVesselApp(a)){ toast('这个器材不能装液体样品'); return; }
+  if(a.sealed){ toast('「'+EQUIP_BY_ID[a.kind].name+'」已塞紧，先点橡胶塞拔出'); return; }
   if(a.vol>0.1){ toast('「'+EQUIP_BY_ID[a.kind].name+'」里已有样品，先在右侧倒空'); return; }
   const b=state.beakers[state.selected];
   if(!b || b.vol<=0){ toast('先选一个有溶液的烧杯'); return; }

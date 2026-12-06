@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light" />
 <meta name="theme-color" content="#0b141b" />
 <title>虚拟化学实验室 · Virtual Chemistry Lab</title>
-<meta name="app-version" content="1.0.7">
+<meta name="app-version" content="1.0.8">
 <!-- PWA -->
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-32.png" sizes="32x32">
@@ -21,8 +21,8 @@
 <link rel="stylesheet" href="./css/bench.css?v=7">
 <link rel="stylesheet" href="./css/panels.css?v=7">
 <link rel="stylesheet" href="./css/responsive.css?v=8">
-<link rel="stylesheet" href="./css/theme.css?v=16">
-<link rel="preload" href="./js/stage3d.bundle.js?v=12" as="script">
+<link rel="stylesheet" href="./css/theme.css?v=17">
+<link rel="preload" href="./js/stage3d.bundle.js?v=13" as="script">
 
 </head>
 <body>
@@ -37,11 +37,11 @@
         </svg>
       </div>
       <div>
-        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.0.7</span></div>
+        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.0.8</span></div>
         <p>VIRTUAL CHEMISTRY LAB</p>
       </div>
     </div>
-    <div class="head-note"><span class="dot"></span>66 个反应模板 · 23 件器材 · 方程式自动配平</div>
+    <div class="head-note"><span class="dot"></span>66 个反应模板 · 24 件器材 · 方程式自动配平</div>
     <div class="head-actions">
       <button id="reportBtn" class="btn ghost" type="button">实验报告</button>
       <button id="templateBtn" class="btn ghost" type="button">实验模板</button>
@@ -166,6 +166,7 @@
       <li><b>实验报告：</b>右上角「实验报告」汇总已完成任务、已发生的配平方程式、三只烧杯数据和最近操作记录，可导出 Markdown。</li>
       <li><b>自动组装：</b>把酒精灯拖到三脚架下方、石棉网拖到三脚架上、蒸发皿/坩埚拖到石棉网上、集气瓶拖进水槽、试管拖到试管架或铁架台上，松手会自动吸附成组。拖动组装底座可整体移动，拖开某个部件则拆下。</li>
       <li><b>双端导管：</b>在 3D 桌面直接拖动导管两端的发光圆环，靠近烧杯口、集气瓶口、水槽上沿或试管口时会自动吸附；两端可连接任意两种器材，拖动烧杯或器材时 3D 管路会跟随。</li>
+      <li><b>橡胶塞：</b>从器材栏拖出橡胶塞，靠近试管、圆底烧瓶、锥形瓶、三颈烧瓶或集气瓶口会自动塞紧；点击塞紧的橡胶塞可拔出。密封后的容器不能取样或直接集气，先拔出橡胶塞再操作。</li>
       <li><b>倾倒与蒸发：</b>点烧杯下方「倾倒」，再点另一只烧杯，可转移最多 20 mL 溶液和溶质；加热时水分蒸发，溶液浓缩后杯底会析出晶体。</li>
       <li><b>连续导气：</b>导管两端分别接烧杯和集气瓶后，烧杯里生成的气体会持续通过导管进入集气瓶，管壁出现流动光点。</li>
       <li><b>火柴点燃：</b>从器材栏拖出火柴并点击划燃，把它拖到导管自由出气口附近；若逸出的是 H₂、CH₄、CO 等可燃气体，出气口会出现火焰，移开火柴或气源耗尽后熄灭。</li>
@@ -216,8 +217,8 @@
 </div>
 
 <script src="./js/nb-reagents.js?v=3"></script>
-<script src="./js/app.js?v=21"></script>
-<script src="./js/stage3d.bundle.js?v=12"></script>
+<script src="./js/app.js?v=22"></script>
+<script src="./js/stage3d.bundle.js?v=13"></script>
 <!-- PWA-SW -->
 <script>
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

@@ -1309,6 +1309,17 @@ function initStage() {
       const gas = cyl(0.5, 0.5, 1.05, 40, new THREE.MeshPhysicalMaterial({ color: 0xbfe7c9, transparent: true, opacity: 0.16, roughness: 0.1, depthWrite: false }));
       gas.position.y = 0.66; gas.visible = false; g.add(gas);
       g.userData.gas = gas; labelY = 1.62; hitW = 1.18; hitH = 1.45; hitD = 1.18;
+    } else if (kind === 'stopper') {
+      const stopperMat = new THREE.MeshStandardMaterial({ color: 0x2b2a2e, roughness: 0.94, metalness: 0.02 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.34, 32), stopperMat);
+      body.position.y = 0.18; g.add(body);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.085, 32), stopperMat);
+      cap.position.y = 0.39; g.add(cap);
+      const capRing = torus(0.325, 0.012, new THREE.MeshStandardMaterial({ color: 0x4a494e, roughness: 0.86 }), 32);
+      capRing.rotation.x = Math.PI / 2; capRing.position.y = 0.435; g.add(capRing);
+      const bore = cyl(0.042, 0.048, 0.3, 16, glassMat);
+      bore.position.y = 0.54; bore.renderOrder = 5; g.add(bore);
+      labelY = 0.88; hitW = 0.72; hitH = 0.78; hitD = 0.72;
     } else if (kind === 'rack') {
       const base = box(1.55, 0.08, 0.55, whiteMat, 0.03); base.position.y = 0.05; g.add(base);
       const rail1 = box(1.5, 0.06, 0.07, metalMat, 0.02); rail1.position.set(0, 0.55, -0.2); g.add(rail1);
@@ -1630,7 +1641,7 @@ function initStage() {
   });
   const appSpots = {
     lamp: [18, 86], stand: [73, 12], rack: [8, 70],
-    rod: [52, 88], gasjar: [62, 40],
+    rod: [52, 88], gasjar: [62, 40], stopper: [48, 84],
     flask: [40, 18], conical: [55, 15]
   };
   state.apparatus.forEach(a => {
@@ -1780,11 +1791,21 @@ function initStage() {
   function updateAppModel(m, a, t) {
     const g = m.group;
     let ay = TOP_Y;
+    let px = a.x, py = a.y;
     if (a.kind === 'lamp' && a.parentUid) {
       const parent = state.apparatus.find(x => x.uid === a.parentUid);
       if (parent && parent.kind === 'stand') ay = TOP_Y + 0.11;
     }
-    g.position.set(mapX(a.x), ay, mapZ(a.y));
+    if (a.kind === 'stopper' && a.parentUid) {
+      const parent = state.apparatus.find(x => x.uid === a.parentUid);
+      const tops = { tube: 1.16, flask: 1.3, conical: 1.4, three: 1.2, gasjar: 1.29 };
+      if (parent && tops[parent.kind] != null) {
+        ay = TOP_Y + tops[parent.kind];
+        px = parent.x;
+        py = parent.y;
+      }
+    }
+    g.position.set(mapX(px), ay, mapZ(py));
     if (a.kind === 'lamp') {
       const lit = !!a.lit;
       let covered = false;
