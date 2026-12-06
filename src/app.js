@@ -4399,7 +4399,7 @@ function init(){
   for(let i=0;i<doseBtns.length;i++){
     doseBtns[i].addEventListener('click', function(){
       state.doseScale=parseFloat(doseBtns[i].dataset.dose)||1;
-      for(let k=0;k<doseBtns.length;k++) doseBtns[k].classList.toggle('on', doseBtns[k]===doseBtns[i]);
+      syncDoseButtons();
       toast('每次加入 '+Math.round(20*state.doseScale)+' mL 液体');
     });
   }
@@ -4505,7 +4505,7 @@ window.__lab={
   reset:resetAll,
   heat:function(i){ toggleHeat(state.beakers[i]); },
   explode:function(i){ explodeBeaker(state.beakers[i], '手动触发'); },
-  dose:function(s){ state.doseScale=s; },
+  dose:function(s){ state.doseScale=s; syncDoseButtons(); },
   pH:function(i){ return pHof(state.beakers[i]); },
   react:react,
   cond:condOK,
