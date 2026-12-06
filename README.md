@@ -2,7 +2,7 @@
 
 面向初中化学教学的多文件 3D 实验台：在暗色实验台上自由摆放烧杯和器材，加入试剂后实时观察颜色、气泡、沉淀、温度与 pH 变化。
 
-> 当前版本：**v1.3.0** ｜ [下载四种安装包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.3.0)
+> 当前版本：**v1.3.0** ｜ [网页版 / PWA / 离线包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.3.0) ｜ [Windows / Android v1.2.0](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.2.0)
 
 运行版位于 `web/index.html`；根目录的 `虚拟化学实验室.html` 是旧单文件备份，不再作为主入口。
 
