@@ -1638,6 +1638,8 @@ function log(b, text, eq, cls, extra){
     redox:(extra&&extra.redox)||null, tag:(extra&&extra.tag)||''
   });
   if(state.log.length>120) state.log.splice(0, state.log.length-120);
+  const live=$('logLive');
+  if(live) live.textContent=(b?b.name+'：':'')+text;
   renderLog();
 }
 
@@ -1645,6 +1647,10 @@ function renderLog(){
   const list=$('logList');
   if(!list) return;
   list.innerHTML='';
+  if(!state.log.length){
+    const live=$('logLive');
+    if(live) live.textContent='';
+  }
   const start=Math.max(0, state.log.length-80);
   for(let i=start;i<state.log.length;i++){
     const item=state.log[i];
@@ -1963,17 +1969,29 @@ function renderTasks(){
   const list=$('taskList');
   if(!list) return;
   list.innerHTML='';
+  list.setAttribute('role','list');
+  let doneCount=0;
   for(let i=0;i<TASKS.length;i++){
     const t=TASKS[i];
     const done=!!state.tasks[t.id];
+    if(done) doneCount++;
     const div=document.createElement('div');
     div.className='task'+(done?' done':'');
+    div.setAttribute('role','listitem');
     div.title=t.desc;
     div.innerHTML =
       '<span class="idx">'+t.no+'</span>'+
       '<div class="tbody"><div class="tt">'+t.title+'</div><div class="td">'+t.desc+'</div></div>'+
       '<span class="st">'+(done?'已完成':'待完成')+'</span>';
     list.appendChild(div);
+  }
+  const live=$('taskLive');
+  if(live){
+    const msg='实验任务已完成 '+doneCount+' / '+TASKS.length;
+    if(live.dataset.count!==String(doneCount)){
+      live.textContent=msg;
+      live.dataset.count=String(doneCount);
+    }
   }
 }
 
@@ -2001,7 +2019,7 @@ function templateReset(){
   renderInfo();
   renderTasks();
   syncDoseButtons();
-  clearShelfSelection();
+  resetShelfFilters(true);
   syncBeakerSelectionUI();
 }
 
@@ -2031,6 +2049,16 @@ function dialogFocusables(wrap){
   );
 }
 
+function setModalBackgroundInert(on){
+  const app=$('app');
+  const nav=document.querySelector('.mobile-nav');
+  [app,nav].forEach(function(el){
+    if(!el) return;
+    if(on) el.setAttribute('inert','');
+    else el.removeAttribute('inert');
+  });
+}
+
 function openDialog(wrap, displayClass){
   if(!wrap) return;
   const wasOpen=wrap.classList.contains(displayClass);
@@ -2038,6 +2066,7 @@ function openDialog(wrap, displayClass){
   wrap.classList.add(displayClass);
   wrap.setAttribute('aria-hidden','false');
   document.body.classList.add('modal-open');
+  setModalBackgroundInert(true);
   const card=wrap.querySelector('.help-card,.template-card')||wrap;
   requestAnimationFrame(function(){
     if(card && typeof card.focus==='function') card.focus({preventScroll:true});
@@ -2051,6 +2080,7 @@ function closeDialog(wrap, displayClass){
   const anyOpen=document.querySelector('#help.open,#templates.on,#report.on');
   if(!anyOpen){
     document.body.classList.remove('modal-open');
+    setModalBackgroundInert(false);
     if(modalReturnFocus && typeof modalReturnFocus.focus==='function'){
       modalReturnFocus.focus({preventScroll:true});
     }
@@ -2295,6 +2325,8 @@ function renderReagentList(){
   if(!items.length){
     const empty=document.createElement('div');
     empty.className='shelf-empty';
+    empty.setAttribute('role','status');
+    empty.setAttribute('aria-live','polite');
     empty.textContent='没有匹配的试剂';
     list.appendChild(empty);
     return;
@@ -2380,6 +2412,24 @@ function selectReagent(id, el){
 /* ============================================================
    8.5 桌面器材
    ============================================================ */
+function resetShelfFilters(switchToReagent){
+  state.shelfQ=''; state.shelfCat='全部';
+  state.equipQ=''; state.equipCat='全部';
+  state.active=null; state.activeEquip=null;
+  if(switchToReagent) state.shelfTab='reagent';
+  const search=$('shelfSearch');
+  if(search) search.value='';
+  setShelfTab(state.shelfTab);
+}
+
+function clearActiveSelection(){
+  if(!state.active && !state.activeEquip) return;
+  state.active=null;
+  state.activeEquip=null;
+  clearShelfSelection();
+  toast('已取消选择');
+}
+
 function setShelfTab(tab){
   state.shelfTab=tab;
   const tabs=document.querySelectorAll('.stab');
@@ -2426,6 +2476,8 @@ function renderEquipList(){
   if(!items.length){
     const empty=document.createElement('div');
     empty.className='shelf-empty';
+    empty.setAttribute('role','status');
+    empty.setAttribute('aria-live','polite');
     empty.textContent='没有匹配的器材';
     list.appendChild(empty);
     return;
@@ -4318,7 +4370,7 @@ function resetAll(){
   state.gasFlowSeen=false;
   state.usedDropper=false;
   state.doseScale=1;
-  clearShelfSelection();
+  resetShelfFilters(false);
   syncDoseButtons();
   const cards=document.querySelectorAll('.beaker-card');
   for(let i=0;i<cards.length;i++) cards[i].classList.toggle('selected', i===0);
@@ -4331,6 +4383,17 @@ function resetAll(){
   renderInfo();
   log(null, '实验台已重置', '', 'sys');
   toast('实验台已重置');
+}
+
+function syncMobileNav(){
+  const links=document.querySelectorAll('.mobile-nav a');
+  const hash=location.hash||'#bench';
+  for(let i=0;i<links.length;i++){
+    const on=links[i].getAttribute('href')===hash;
+    links[i].classList.toggle('active', on);
+    if(on) links[i].setAttribute('aria-current','location');
+    else links[i].removeAttribute('aria-current');
+  }
 }
 
 function init(){
@@ -4470,6 +4533,7 @@ function init(){
     const open=document.querySelector('#help.open,#templates.on,#report.on');
     if(e.key==='Escape'){
       if(open){ e.preventDefault(); closeOpenDialog(); }
+      else if(state.active || state.activeEquip){ e.preventDefault(); clearActiveSelection(); }
       return;
     }
     if(e.key!=='Tab' || !open) return;
@@ -4496,6 +4560,8 @@ function init(){
   }
 
   requestAnimationFrame(frame);
+  syncMobileNav();
+  window.addEventListener('hashchange', syncMobileNav);
 }
 
 window.__lab={

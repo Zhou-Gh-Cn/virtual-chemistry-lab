@@ -2,7 +2,7 @@
 
 仿 NOBOOK「NB 实验室」思路做的多文件 3D 化学实验台：在暗色实验台上自由摆放烧杯和器材，加入试剂后实时观察颜色、气泡、沉淀、温度与 pH 变化。
 
-> 当前版本：**v1.0.5** ｜ [下载四种安装包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.0.5)
+> 当前版本：**v1.0.6** ｜ [下载四种安装包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.0.6)
 
 运行版位于 `web/index.html`；根目录的 `虚拟化学实验室.html` 是旧单文件备份，不再作为主入口。
 

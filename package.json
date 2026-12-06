@@ -1,6 +1,6 @@
 {
   "name": "virtual-chemistry-lab",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
   "description": "Real-time 3D virtual chemistry lab built with Three.js",

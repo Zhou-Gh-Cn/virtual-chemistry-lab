@@ -38,5 +38,6 @@
       font-size:12px;white-space:nowrap;text-decoration:none;
     }
     .mobile-nav a:active{background:rgba(69,214,191,.14);color:#e9fffb}
+    .mobile-nav a[aria-current="location"]{background:rgba(69,214,191,.16);color:#e9fffb}
   }
 
