@@ -93,6 +93,12 @@ const SPECIES = {
   'S':       {f:'S', raw:'S', q:0}
 };
 
+/* NB 数据模块先加载；只补缺，不覆盖引擎里已有的物种（尤其 SO3 是 SO₃²⁻）。 */
+const __nbSpecies = window.__NB_SPECIES__ || {};
+for(const __k in __nbSpecies){
+  if(!Object.prototype.hasOwnProperty.call(SPECIES, __k)) SPECIES[__k] = __nbSpecies[__k];
+}
+
 const ION_META = {};
 for(const id in SPECIES) ION_META[id]={label:SPECIES[id].f};
 
@@ -142,7 +148,7 @@ const TYPE_COLOR = {
   '有机':'#b98cf0', '指示':'#e7a6ff', '固体':'#d9c28a', '其他':'#9fd8ff'
 };
 
-const CATS = ['全部','酸碱','盐','氧化','有机','指示','固体','其他'];
+const CATS = ['全部','液体','固体','气体','酸碱','盐','氧化','有机','指示','其他'];
 
 const REAGENTS = [
   {id:'hcl',    name:'稀盐酸',    formula:'HCl',      cat:'酸碱', kind:'liquid', color:'#dcefff', dose:20, aq:{'H+':0.02,'Cl-':0.02}},
@@ -193,6 +199,11 @@ const REAGENTS = [
   {id:'cuo',    name:'氧化铜',    formula:'CuO',      cat:'固体', kind:'solid',  color:'#3a3a42', solid:'CuO', amt:0.010},
   {id:'mno2',   name:'二氧化锰',  formula:'MnO₂',     cat:'固体', kind:'solid',  color:'#332f2c', solid:'MnO2', amt:0.006}
 ];
+
+/* NB 的 240 项全部并入；同名保留原 id，保证反应模板引用不断。 */
+const __nbNames = new Set(REAGENTS.map(r=>r.name));
+const __nbExtra = (window.__NB_REAGENTS__ || []).filter(r=>!__nbNames.has(r.name));
+REAGENTS.push.apply(REAGENTS, __nbExtra);
 
 const TASKS = [
   {id:'neutral', no:'01', title:'中和反应', desc:'让溶液接近中性（pH 6.5–7.5）',
@@ -1427,7 +1438,7 @@ function addReagentTo(index, reagentId, amountOverride){
     }
     b.vol += dose;
     b.crystals=0; b.evapDone=false; b.steam=false;
-    if(r.kind==='liquid' && r.id!=='ethanol' && r.id!=='ch3cooh' && r.id!=='acetaldehyde') b.water=true;
+    if(!r.nowater && r.id!=='ethanol' && r.id!=='ch3cooh' && r.id!=='acetaldehyde' && r.formulaRaw!=='C2H5OH') b.water=true;
     if(r.aq){
       const f=dose/r.dose;
       for(const key in r.aq) incM(b.aq, key, r.aq[key]*f);
@@ -1437,6 +1448,15 @@ function addReagentTo(index, reagentId, amountOverride){
     }
     log(b, '加入 '+dose+' mL '+r.name, '', 'add');
     splashBang(b, r.color);
+  }else if(r.kind==='gas'){
+    const gid = r.gas || r.formulaRaw || r.id;
+    if(gid==='Air'){
+      addGas(b, 'O2', 0.008);
+      addGas(b, 'N2', 0.032);
+    }else{
+      addGas(b, gid, r.amt || 0.01);
+    }
+    log(b, '通入 '+r.name, r.formula, 'add');
   }else{
     incM(b.solids, r.solid, r.amt);
     if(!b.solidPos[r.solid]){
@@ -1669,7 +1689,13 @@ function buildShelf(){
       const btn=document.createElement('button');
       btn.type='button';
       btn.className='cat'+(state.shelfCat===c?' on':'');
-      btn.textContent=c;
+      let n;
+      if(c==='全部') n=REAGENTS.length;
+      else if(c==='液体') n=REAGENTS.filter(function(r){return r.kind==='liquid';}).length;
+      else if(c==='固体') n=REAGENTS.filter(function(r){return r.kind==='solid';}).length;
+      else if(c==='气体') n=REAGENTS.filter(function(r){return r.kind==='gas';}).length;
+      else n=REAGENTS.filter(function(r){return r.cat===c;}).length;
+      btn.textContent=c+'·'+n;
       btn.addEventListener('click', function(){
         state.shelfCat=c;
         buildShelf();
@@ -1695,9 +1721,12 @@ function renderReagentList(){
   list.innerHTML='';
   const q=state.shelfQ.trim().toLowerCase();
   const items=REAGENTS.filter(function(r){
-    if(state.shelfCat!=='全部' && r.cat!==state.shelfCat) return false;
+    if(state.shelfCat==='液体' && r.kind!=='liquid') return false;
+    if(state.shelfCat==='固体' && r.kind!=='solid') return false;
+    if(state.shelfCat==='气体' && r.kind!=='gas') return false;
+    if(state.shelfCat!=='全部' && state.shelfCat!=='液体' && state.shelfCat!=='固体' && state.shelfCat!=='气体' && r.cat!==state.shelfCat) return false;
     if(!q) return true;
-    return (r.name+' '+r.formula+' '+r.id).toLowerCase().indexOf(q)>=0;
+    return (r.name+' '+r.formula+' '+r.id+' '+r.kind).toLowerCase().indexOf(q)>=0;
   });
   if(!items.length){
     const empty=document.createElement('div');
@@ -1852,7 +1881,11 @@ function appColor(c){
 const GAS_COLORS={
   'Cl2':[196,218,108], 'Br2':[204,116,56], 'I2':[166,110,54],
   'SO2':[220,225,206], 'NH3':[194,220,225], 'CO2':[190,215,236],
-  'O2':[176,214,246], 'H2':[206,224,240]
+  'O2':[176,214,246], 'H2':[206,224,240],
+  'CO':[206,224,240], 'H2S':[224,224,194], 'HCl':[214,226,230],
+  'NO':[210,220,232], 'NO2':[196,118,72], 'CH4':[208,226,236],
+  'C2H4':[204,222,238], 'F2':[216,230,166], 'He':[206,224,240],
+  'Ne':[212,226,242], 'Ar':[206,224,240], 'N2':[202,224,242]
 };
 function gasLabel(id){ return (SPECIES[id]&&SPECIES[id].f)||id; }
 function gasColor(id){ const c=GAS_COLORS[id]; return c?('rgb('+c[0]+','+c[1]+','+c[2]+')'):'rgba(196,226,246,.45)'; }
