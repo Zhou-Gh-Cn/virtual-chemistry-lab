@@ -1,4 +1,4 @@
-const CACHE = 'virtual-chemistry-lab-v4';
+const CACHE = 'virtual-chemistry-lab-v5';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
