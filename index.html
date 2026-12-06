@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light" />
 <meta name="theme-color" content="#0b141b" />
 <title>虚拟化学实验室 · Virtual Chemistry Lab</title>
-<meta name="app-version" content="1.0.4">
+<meta name="app-version" content="1.0.5">
 <!-- PWA -->
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-32.png" sizes="32x32">
@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="./css/bench.css?v=7">
 <link rel="stylesheet" href="./css/panels.css?v=7">
 <link rel="stylesheet" href="./css/responsive.css?v=7">
-<link rel="stylesheet" href="./css/theme.css?v=14">
+<link rel="stylesheet" href="./css/theme.css?v=15">
 <link rel="preload" href="./js/stage3d.bundle.js?v=12" as="script">
 
 </head>
@@ -37,7 +37,7 @@
         </svg>
       </div>
       <div>
-        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.0.4</span></div>
+        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.0.5</span></div>
         <p>VIRTUAL CHEMISTRY LAB</p>
       </div>
     </div>
@@ -53,9 +53,9 @@
   <main>
     <aside id="shelf" class="panel">
       <div class="panel-head">
-        <div class="shelf-tabs">
-          <button type="button" class="stab on" data-tab="reagent">试剂</button>
-          <button type="button" class="stab" data-tab="equip">器材</button>
+        <div class="shelf-tabs" role="group" aria-label="试剂与器材切换">
+          <button type="button" class="stab on" data-tab="reagent" aria-pressed="true">试剂</button>
+          <button type="button" class="stab" data-tab="equip" aria-pressed="false">器材</button>
         </div>
         <span class="en" id="shelfEn">REAGENTS</span>
       </div>
@@ -73,9 +73,9 @@
         <div class="bench-right">
           <div class="dose-ctrl">
             <span>加样</span>
-            <button type="button" data-dose="0.5">10</button>
-            <button type="button" data-dose="1" class="on">20</button>
-            <button type="button" data-dose="1.5">30</button>
+            <button type="button" data-dose="0.5" aria-pressed="false">10</button>
+            <button type="button" data-dose="1" class="on" aria-pressed="true">20</button>
+            <button type="button" data-dose="1.5" aria-pressed="false">30</button>
             <em>mL</em>
           </div>
           <button id="modeBtn" class="render-btn" type="button">重置视角</button>
@@ -90,7 +90,7 @@
         <div class="beaker-attach-layer" id="beakerAttachLayer"></div>
         <div class="tube-layer" id="tubeLayer"></div>
         <div class="tube-port-layer" id="tubePortLayer"></div>
-        <div id="stage3d" class="stage3d" aria-label="3D 实验台">
+        <div id="stage3d" class="stage3d" role="region" aria-label="3D 实验台">
           <div class="stage3d-actions" id="stage3dActions"></div>
           <div class="stage3d-hint">拖拽旋转视角 · 拖动器材 · 导管两端拖发光圆环连接 · 火柴可点燃出气口</div>
         </div>
@@ -149,7 +149,7 @@
   <a href="#side">任务数据</a>
 </nav>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="blastFlash" aria-hidden="true"></div>
 
 <div id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" aria-hidden="true">
@@ -214,7 +214,7 @@
 </div>
 
 <script src="./js/nb-reagents.js?v=3"></script>
-<script src="./js/app.js?v=18"></script>
+<script src="./js/app.js?v=19"></script>
 <script src="./js/stage3d.bundle.js?v=12"></script>
 <!-- PWA-SW -->
 <script>

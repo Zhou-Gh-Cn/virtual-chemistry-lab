@@ -626,7 +626,7 @@ body.modal-open{overflow:hidden}
 .help-card:focus,.template-card:focus{outline:none}
 .reagent:focus-visible,.equip:focus-visible,.beaker-card:focus-visible,
 .stage3d-actions button:focus-visible,.mobile-nav a:focus-visible,
-.btn:focus-visible,.stab:focus-visible,.cat:focus-visible,
+.btn:focus-visible,.stab:focus-visible,.cat:focus-visible,.template-item:focus-visible,.log-clear:focus-visible,
 .shelf-search:focus-visible,#desk:focus-visible{
   outline:3px solid rgba(10,132,255,.72);outline-offset:2px;
 }

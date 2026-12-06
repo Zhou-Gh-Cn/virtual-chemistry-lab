@@ -1994,6 +1994,7 @@ function templateReset(){
   const cleanLogFrom=state.log.length;
   state.beakers.forEach(function(b){ emptyBeaker(b); });
   state.log.splice(cleanLogFrom);
+  resetBeakerLayout();
   renderLog();
   renderApparatus();
   updateLampHeating();
@@ -2215,6 +2216,7 @@ function buildShelf(){
       btn.type='button';
       const on=tab==='reagent'?state.shelfCat===c:state.equipCat===c;
       btn.className='cat'+(on?' on':'');
+      btn.setAttribute('aria-pressed',on?'true':'false');
       let n;
       if(tab==='reagent'){
         if(c==='全部') n=REAGENT_STATS.all;
@@ -2289,6 +2291,7 @@ function renderReagentList(){
     }
     return !q || REAGENT_SEARCH[r.id].indexOf(q)>=0;
   });
+  if(state.active && !items.some(function(r){ return r.id===state.active; })) state.active=null;
   if(!items.length){
     const empty=document.createElement('div');
     empty.className='shelf-empty';
@@ -2299,14 +2302,15 @@ function renderReagentList(){
   const frag=document.createDocumentFragment();
   for(let i=0;i<items.length;i++){
     const r=items[i];
+    const selected=r.id===state.active;
     const el=document.createElement('div');
-    el.className='reagent';
+    el.className='reagent'+(selected?' selected':'');
     el.draggable=true;
     el.dataset.id=r.id;
     el.tabIndex=0;
     el.setAttribute('role','button');
     el.setAttribute('aria-label',r.name+' '+r.formula+'，按回车选中');
-    el.setAttribute('aria-pressed','false');
+    el.setAttribute('aria-pressed',selected?'true':'false');
     el.title=r.name+' · '+r.formula+' · '+r.cat;
     el.innerHTML =
       '<i class="tp" style="background:'+(TYPE_COLOR[r.cat]||'#8fa3c0')+'"></i>'+
@@ -2340,8 +2344,24 @@ function renderReagentList(){
 }
 
 function selectReagent(id, el){
-  state.active=id;
+  const cancel=state.active===id && el && el.classList.contains('selected');
   state.activeEquip=null;
+  if(cancel){
+    state.active=null;
+    const nodes=document.querySelectorAll('.reagent');
+    for(let i=0;i<nodes.length;i++){
+      nodes[i].classList.remove('selected');
+      nodes[i].setAttribute('aria-pressed','false');
+    }
+    const eqs=document.querySelectorAll('.equip');
+    for(let i=0;i<eqs.length;i++){
+      eqs[i].classList.remove('selected');
+      eqs[i].setAttribute('aria-pressed','false');
+    }
+    toast('已取消试剂选择');
+    return;
+  }
+  state.active=id;
   const nodes=document.querySelectorAll('.reagent');
   for(let i=0;i<nodes.length;i++){
     nodes[i].classList.remove('selected');
@@ -2363,7 +2383,11 @@ function selectReagent(id, el){
 function setShelfTab(tab){
   state.shelfTab=tab;
   const tabs=document.querySelectorAll('.stab');
-  for(let i=0;i<tabs.length;i++) tabs[i].classList.toggle('on', tabs[i].dataset.tab===tab);
+  for(let i=0;i<tabs.length;i++){
+    const on=tabs[i].dataset.tab===tab;
+    tabs[i].classList.toggle('on', on);
+    tabs[i].setAttribute('aria-pressed', on?'true':'false');
+  }
   const tools=$('shelfTools');
   const reagents=$('reagentList');
   const equips=$('equipList');
@@ -2398,6 +2422,7 @@ function renderEquipList(){
     if(cat!=='全部' && e.cat!==cat) return false;
     return !q || EQUIP_SEARCH[e.id].indexOf(q)>=0;
   });
+  if(state.activeEquip && !items.some(function(e){ return e.id===state.activeEquip; })) state.activeEquip=null;
   if(!items.length){
     const empty=document.createElement('div');
     empty.className='shelf-empty';
@@ -2407,13 +2432,14 @@ function renderEquipList(){
   }
   items.forEach(function(e){
     const el=document.createElement('div');
-    el.className='equip';
+    const selected=e.id===state.activeEquip;
+    el.className='equip'+(selected?' selected':'');
     el.draggable=true;
     el.dataset.eid=e.id;
     el.tabIndex=0;
     el.setAttribute('role','button');
     el.setAttribute('aria-label',e.name+' '+e.spec+'，按回车选中');
-    el.setAttribute('aria-pressed','false');
+    el.setAttribute('aria-pressed',selected?'true':'false');
     el.title=e.name+' · '+e.spec+' · '+e.desc;
     el.innerHTML =
       '<div class="equip-ic">'+(EQUIP_ICONS[e.id]||'')+'</div>'+
@@ -4083,7 +4109,9 @@ function syncBeakerSelectionUI(){
 function syncDoseButtons(){
   const btns=document.querySelectorAll('.dose-ctrl button');
   for(let i=0;i<btns.length;i++){
-    btns[i].classList.toggle('on', Math.abs((parseFloat(btns[i].dataset.dose)||1)-state.doseScale)<0.01);
+    const on=Math.abs((parseFloat(btns[i].dataset.dose)||1)-state.doseScale)<0.01;
+    btns[i].classList.toggle('on', on);
+    btns[i].setAttribute('aria-pressed', on?'true':'false');
   }
 }
 
@@ -4289,6 +4317,7 @@ function resetAll(){
   state.pourFrom=null;
   state.gasFlowSeen=false;
   state.usedDropper=false;
+  state.doseScale=1;
   clearShelfSelection();
   syncDoseButtons();
   const cards=document.querySelectorAll('.beaker-card');
@@ -4308,6 +4337,7 @@ function init(){
   buildShelf();
   buildEquipList();
   buildBeakers();
+  syncDoseButtons();
   renderTasks();
   renderLog();
   renderInfo();
