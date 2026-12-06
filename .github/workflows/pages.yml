@@ -1,4 +1,4 @@
-# Sync the canonical single-file lab to gh-pages. Triggered by push to main.
+# Sync the multi-file lab site to gh-pages. Triggered by push to main.
 name: Sync site
 
 on:
@@ -18,11 +18,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Use repository source
+      - name: Stage site
         run: |
-          cp index.html /tmp/index.html
-          ls -l /tmp/index.html
-          head -c 32 /tmp/index.html
+          mkdir -p /tmp/site
+          cp index.html /tmp/site/
+          cp -R css /tmp/site/
+          cp -R js /tmp/site/
+          find /tmp/site -type f | sort
 
       - name: Publish gh-pages
         run: |
@@ -30,7 +32,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan gh-pages-sync
           git rm -rf .
-          cp /tmp/index.html index.html
-          git add index.html
+          cp -R /tmp/site/. .
+          git add index.html css js
           git commit -m "Publish virtual chemistry lab [skip ci]"
           git push -f origin HEAD:gh-pages

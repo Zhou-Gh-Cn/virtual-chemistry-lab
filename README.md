@@ -1,6 +1,6 @@
 # 虚拟化学实验室
 
-仿 NOBOOK「NB 实验室」思路做的单文件 3D 化学实验台：在暗色实验台上自由摆放烧杯和器材，加入试剂后实时观察颜色、气泡、沉淀、温度与 pH 变化。
+仿 NOBOOK「NB 实验室」思路做的多文件 3D 化学实验台：在暗色实验台上自由摆放烧杯和器材，加入试剂后实时观察颜色、气泡、沉淀、温度与 pH 变化。
 
 当前版本：实时 3D 实验台（Three.js）。
 
@@ -25,17 +25,53 @@
 - 瓶类加热：试管、圆底烧瓶、锥形瓶和集气瓶均可通过右侧控制或点燃的酒精灯加热；液体升温、冒水汽、沸腾并蒸发
 - 胶头滴管：先在试剂架选液体，再点滴管，向当前选中的烧杯精确滴加 1 mL，带下落动画
 - 9 个实验任务自动判定；实验记录同步输出现象与配平方程式
-- 单文件、零外部依赖，打开 index.html 即可使用
+- 多文件前端：HTML、分层的 CSS、UI 脚本与 3D 场景 bundle 分离，打开 `web/index.html` 即可使用
 
 ## 在线体验
 
 https://zhou-gh-cn.github.io/virtual-chemistry-lab/
 
+## 目录结构
+
+```text
+web/
+  index.html            页面骨架与外链入口
+  css/
+    base.css            变量、重置与全局底色
+    layout.css          顶栏与主工作区
+    shelf.css           左侧试剂/器材架
+    bench.css           3D 实验台、器材、桌面与状态浮层
+    panels.css          右侧任务/数据/记录面板与帮助弹层
+    responsive.css      窄屏布局
+    theme.css           苹果风格视觉覆盖层
+  js/
+    app.js              UI、化学引擎、任务与 2D 兜底
+    stage3d.bundle.js   Three.js 场景运行时（构建产物）
+src/
+  stage3d.js            3D 场景源码
+scripts/
+  build-3d.mjs          用 esbuild 重新打包 3D 场景
+```
+
 ## 本地运行
 
-下载 `index.html`，双击用浏览器打开。
+直接双击 `web/index.html`，或在该目录起一个静态服务器：
+
+```bash
+cd web
+python -m http.server 8080
+```
 
 桌面宽度大于 700px 时按住烧杯即可拖动；更窄的屏幕保留横向滑动查看三只烧杯。器材可直接拖动，靠近兼容器材时会自动吸附。
+
+## 修改 3D 场景
+
+```bash
+npm install
+npm run build:3d
+```
+
+构建脚本会把 `src/stage3d.js` 打包到 `web/js/stage3d.bundle.js`。只改 UI/化学逻辑时直接编辑 `web/js/app.js` 和 `web/css/*.css`，不需要重新打包。
 
 ## 模拟范围
 
