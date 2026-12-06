@@ -1,0 +1,829 @@
+/* Advanced lab: titration, thermodynamics/kinetics, hazardous-reagent safety. */
+(() => {
+  'use strict';
+  const boot = () => {
+    const lab = window.__lab;
+    if (!lab) { setTimeout(boot, 80); return; }
+    const state = lab.state;
+    const R = 8.314;
+    const $ = id => document.getElementById(id);
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const number = (v, fallback) => Number.isFinite(+v) ? +v : fallback;
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    const THERMO = {
+      neutral: {label:'中和：H⁺ + OH⁻ → H₂O', dH:-57.3, dS:80, Ea:10, order:2, tag:'中和', note:'强酸强碱中和的经典放热反应。'},
+      nh3_h: {label:'氨与酸：NH₃ + H⁺ → NH₄⁺', dH:-52, dS:50, Ea:12, order:2, tag:'中和', note:'氨被酸吸收，生成铵盐。'},
+      acetic_oh: {label:'醋酸与碱：CH₃COOH + OH⁻ → CH₃COO⁻ + H₂O', dH:-55, dS:70, Ea:12, order:2, tag:'中和', note:'弱酸被强碱中和，生成醋酸盐。'},
+      acetate_h: {label:'醋酸根质子化：CH₃COO⁻ + H⁺ → CH₃COOH', dH:-5, dS:10, Ea:8, order:2, tag:'平衡', note:'强酸把醋酸根转化为醋酸。'},
+      carbonate_h: {label:'碳酸根质子化：CO₃²⁻ + H⁺ → HCO₃⁻', dH:-20, dS:80, Ea:15, order:2, tag:'平衡', note:'碳酸根结合质子，生成碳酸氢根。'},
+      bicarbonate_h: {label:'碳酸氢根分解：HCO₃⁻ + H⁺ → H₂O + CO₂↑', dH:-15, dS:120, Ea:20, order:2, tag:'气体', note:'产生 CO₂ 气体，熵增明显。'},
+      caco3_h: {label:'大理石与酸：CaCO₃ + 2H⁺ → Ca²⁺ + H₂O + CO₂↑', dH:-25, dS:100, Ea:25, order:2, tag:'气体', note:'固体溶解并放出 CO₂。'},
+      caco3p_h: {label:'碳酸钙沉淀与酸：CaCO₃ + 2H⁺ → Ca²⁺ + H₂O + CO₂↑', dH:-25, dS:100, Ea:25, order:2, tag:'气体', note:'白色沉淀溶解并放出 CO₂。'},
+      cuco3_h: {label:'碳酸铜与酸：CuCO₃ + 2H⁺ → Cu²⁺ + H₂O + CO₂↑', dH:-25, dS:95, Ea:25, order:2, tag:'气体', note:'蓝绿色沉淀溶解并冒泡。'},
+      baco3_h: {label:'碳酸钡与酸：BaCO₃ + 2H⁺ → Ba²⁺ + H₂O + CO₂↑', dH:-25, dS:95, Ea:25, order:2, tag:'气体', note:'白色沉淀溶解并放出 CO₂。'},
+      baso3_h: {label:'亚硫酸钡与酸：BaSO₃ + 2H⁺ → Ba²⁺ + SO₂↑ + H₂O', dH:-20, dS:110, Ea:25, order:2, tag:'气体', note:'放出有刺激性气味的 SO₂。'},
+      fe_h: {label:'铁与酸：Fe + 2H⁺ → Fe²⁺ + H₂↑', dH:-80, dS:40, Ea:35, order:2, tag:'置换', note:'铁表面产生氢气，反应速率受酸浓度影响。'},
+      zn_h: {label:'锌与酸：Zn + 2H⁺ → Zn²⁺ + H₂↑', dH:-120, dS:30, Ea:30, order:2, tag:'置换', note:'锌粒表面产生大量氢气。'},
+      mg_h: {label:'镁与酸：Mg + 2H⁺ → Mg²⁺ + H₂↑', dH:-200, dS:40, Ea:25, order:2, tag:'置换', note:'镁条快速溶解并剧烈冒泡。'},
+      fe_cu: {label:'铁置换铜：Fe + Cu²⁺ → Fe²⁺ + Cu', dH:-150, dS:20, Ea:20, order:2, tag:'氧化还原', note:'铁表面析出红色铜。'},
+      zn_cu: {label:'锌置换铜：Zn + Cu²⁺ → Zn²⁺ + Cu', dH:-200, dS:20, Ea:20, order:2, tag:'氧化还原', note:'锌粒表面析出红色铜。'},
+      mg_cu: {label:'镁置换铜：Mg + Cu²⁺ → Mg²⁺ + Cu', dH:-300, dS:30, Ea:15, order:2, tag:'氧化还原', note:'镁条置换出红色铜。'},
+      fe_ag: {label:'铁置换银：Fe + 2Ag⁺ → Fe²⁺ + 2Ag', dH:-150, dS:20, Ea:20, order:2, tag:'氧化还原', note:'铁钉表面析出银白色金属。'},
+      cu_ag: {label:'铜置换银：Cu + 2Ag⁺ → Cu²⁺ + 2Ag', dH:-100, dS:20, Ea:22, order:2, tag:'氧化还原', note:'铜片表面析出银白色晶体。'},
+      fe_fe3: {label:'铁还原铁(III)：Fe + 2Fe³⁺ → 3Fe²⁺', dH:-50, dS:10, Ea:18, order:2, tag:'氧化还原', note:'黄色变浅，生成浅绿色 Fe²⁺。'},
+      cu_fe3: {label:'铜还原铁(III)：Cu + 2Fe³⁺ → Cu²⁺ + 2Fe²⁺', dH:-70, dS:10, Ea:20, order:2, tag:'氧化还原', note:'铜片溶解，黄色溶液变蓝绿色。'},
+      h2o2_mno2: {label:'过氧化氢催化分解：2H₂O₂ → 2H₂O + O₂↑', dH:-98, dS:60, Ea:45, order:1, tag:'催化', note:'MnO₂ 降低活化能，反应速率显著提高。', slow:false},
+      h2o2_fe2: {label:'过氧化氢氧化亚铁：H₂O₂ + 2Fe²⁺ + 2H⁺ → 2Fe³⁺ + 2H₂O', dH:-100, dS:50, Ea:35, order:2, tag:'氧化还原', note:'浅绿色迅速变黄。'},
+      h2o2_i: {label:'过氧化氢氧化碘：H₂O₂ + 2I⁻ + 2H⁺ → I₂ + 2H₂O', dH:-100, dS:50, Ea:40, order:2, tag:'氧化还原', note:'无色溶液变为棕黄色。'},
+      agcl: {label:'沉淀：Ag⁺ + Cl⁻ → AgCl↓', dH:-20, dS:-50, Ea:12, order:2, tag:'沉淀', note:'生成白色氯化银沉淀。'},
+      baso4: {label:'沉淀：Ba²⁺ + SO₄²⁻ → BaSO₄↓', dH:-20, dS:-50, Ea:12, order:2, tag:'沉淀', note:'生成白色硫酸钡沉淀。'},
+      baco3: {label:'沉淀：Ba²⁺ + CO₃²⁻ → BaCO₃↓', dH:-20, dS:-50, Ea:12, order:2, tag:'沉淀', note:'生成白色碳酸钡沉淀。'},
+      caco3p: {label:'沉淀：Ca²⁺ + CO₃²⁻ → CaCO₃↓', dH:-20, dS:-50, Ea:12, order:2, tag:'沉淀', note:'溶液变浑浊，出现白色沉淀。'},
+      cuco3: {label:'沉淀：Cu²⁺ + CO₃²⁻ → CuCO₃↓', dH:-20, dS:-50, Ea:12, order:2, tag:'沉淀', note:'出现蓝绿色沉淀。'},
+      cuoh2: {label:'沉淀：Cu²⁺ + 2OH⁻ → Cu(OH)₂↓', dH:-25, dS:-60, Ea:12, order:2, tag:'沉淀', note:'出现蓝色絮状沉淀。'},
+      feoh3: {label:'沉淀：Fe³⁺ + 3OH⁻ → Fe(OH)₃↓', dH:-25, dS:-60, Ea:12, order:2, tag:'沉淀', note:'出现红褐色沉淀。'},
+      feoh2: {label:'沉淀：Fe²⁺ + 2OH⁻ → Fe(OH)₂↓', dH:-25, dS:-60, Ea:12, order:2, tag:'沉淀', note:'出现白色沉淀，迅速变灰绿。'},
+      mgoh2: {label:'沉淀：Mg²⁺ + 2OH⁻ → Mg(OH)₂↓', dH:-25, dS:-60, Ea:12, order:2, tag:'沉淀', note:'出现白色沉淀。'},
+      ester: {label:'酯化：CH₃COOH + C₂H₅OH ⇌ CH₃COOC₂H₅ + H₂O', dH:-5, dS:10, Ea:60, order:2, tag:'有机', note:'酸催化、加热下缓慢生成乙酸乙酯。', slow:true},
+      tollens_acetaldehyde: {label:'银镜反应：乙醛 + 银氨溶液', dH:-100, dS:30, Ea:55, order:2, tag:'有机', note:'水浴加热后出现银镜。', slow:true},
+      tollens_glucose: {label:'银镜反应：葡萄糖 + 银氨溶液', dH:-100, dS:30, Ea:55, order:2, tag:'有机', note:'葡萄糖把银氨溶液还原成银镜。', slow:true},
+      fe_rust: {label:'铁生锈：4Fe + 3O₂ + 2H₂O → 2Fe₂O₃·xH₂O', dH:-400, dS:-100, Ea:50, order:2, tag:'氧化', note:'缓慢的放热氧化过程，受水和氧气共同影响。', slow:true},
+      co2_oh: {label:'CO₂ 吸收：CO₂ + 2OH⁻ → CO₃²⁻ + H₂O', dH:-50, dS:20, Ea:15, order:2, tag:'吸收', note:'CO₂ 被碱液吸收。'},
+      so2_oh: {label:'SO₂ 吸收：SO₂ + 2OH⁻ → SO₃²⁻ + H₂O', dH:-60, dS:20, Ea:15, order:2, tag:'吸收', note:'SO₂ 被碱液吸收。'},
+      nacl_dissolve: {label:'溶解：NaCl(s) → Na⁺ + Cl⁻', dH:4, dS:10, Ea:8, order:1, tag:'溶解', note:'溶解过程以熵驱动为主。'}
+    };
+
+    const TITRATION_SYSTEMS = {
+      sa_sb: {label:'强酸 → 强碱（HCl / NaOH）', analyte:{name:'盐酸', kind:'strongAcid', pKa:null}, titrant:{name:'氢氧化钠'}},
+      sb_sa: {label:'强碱 → 强酸（NaOH / HCl）', analyte:{name:'氢氧化钠', kind:'strongBase', pKb:null}, titrant:{name:'盐酸'}},
+      wa_sb: {label:'弱酸 → 强碱（CH₃COOH / NaOH）', analyte:{name:'醋酸', kind:'weakAcid', pKa:4.76}, titrant:{name:'氢氧化钠'}},
+      wb_sa: {label:'弱碱 → 强酸（NH₃ / HCl）', analyte:{name:'氨水', kind:'weakBase', pKb:4.75}, titrant:{name:'盐酸'}}
+    };
+
+    const HAZ = {
+      corrosive: {label:'腐蚀性', cls:'corrosive', short:'腐', tip:'强酸、强碱或强氧化性酸，接触组织会造成损伤。'},
+      toxic: {label:'毒性', cls:'toxic', short:'毒', tip:'吸入、摄入或皮肤接触可能造成健康风险。'},
+      flammable: {label:'易燃', cls:'flammable', short:'燃', tip:'蒸气或粉尘可能被点火源引燃。'},
+      oxidizer: {label:'氧化性', cls:'oxidizer', short:'氧', tip:'可促进燃烧或与还原性物质发生剧烈反应。'},
+      gas: {label:'气体', cls:'gas', short:'气', tip:'气体或挥发性物质，需要在通风条件下处理。'}
+    };
+
+    const flammableNames = /(乙醇|乙醚|丙酮|甲醇|石油醚|煤油|松节油|苯乙烯|丙烯酸|乙酸乙酯|乙酸酐|正己烷|环己烷|四氢呋喃|液体石蜡|白磷|镁粉|铝粉|硫粉|金属钠|钠块|钾块|锂片)/;
+    const toxicNames = /(氯化汞|碘化汞|硝酸铅|铬酸铅|重铬酸|铬酸|苯胺|硝基苯|甲醛|苯|甲苯|二甲苯|四氯乙烯|三氯甲烷|二氯甲烷|甲醇|乙腈|吡啶|硫氰酸|氰化)/;
+    const oxidizerNames = /(高锰酸|重铬酸|铬酸|过硫酸|过碳酸|过硼酸|高碘酸|高氯酸|氯酸|硝酸|过氧化氢|次氯酸)/;
+    const corrosiveNames = /^(稀盐酸|浓盐酸|稀硫酸|浓硫酸|稀硝酸|浓硝酸|高氯酸|氢溴酸|氢碘酸|氢氟酸|铬酸溶液|氢氧化|氨水|硫化铵|硫氢化钠|次氯酸)/;
+    const toxicGasNames = /(氯气|氟气|硫化氢|二氧化硫|二氧化氮|一氧化氮|磷化氢|硅烷|光气|氰化氢|氨气)/;
+
+    function hazardFor(r) {
+      if (!r) return [];
+      const n = r.name || '';
+      const out = [];
+      if (corrosiveNames.test(n)) out.push('corrosive');
+      if (toxicNames.test(n)) out.push('toxic');
+      if (flammableNames.test(n)) out.push('flammable');
+      if (oxidizerNames.test(n)) out.push('oxidizer');
+      if (r.kind === 'gas') out.push('gas');
+      if (r.kind === 'gas' && toxicGasNames.test(n)) out.push('toxic');
+      return Array.from(new Set(out));
+    }
+
+    function requiredFor(types) {
+      return {
+        goggles: types.indexOf('corrosive') >= 0 || types.indexOf('toxic') >= 0,
+        gloves: types.indexOf('corrosive') >= 0 || types.indexOf('toxic') >= 0,
+        hood: types.indexOf('gas') >= 0 || types.indexOf('toxic') >= 0 || types.indexOf('corrosive') >= 0,
+        noIgnition: types.indexOf('flammable') >= 0
+      };
+    }
+
+    const safety = {goggles:false, gloves:false, hood:false, noIgnition:false};
+    const approved = new Set();
+    let pendingHazard = null;
+
+    // ---------- shell ----------
+    const head = document.querySelector('.head-actions');
+    const entry = document.createElement('button');
+    entry.type = 'button';
+    entry.id = 'advancedBtn';
+    entry.className = 'btn ghost';
+    entry.textContent = '高级实验';
+    entry.title = '滴定曲线、热力学/动力学与危险试剂安全';
+    if (head) head.insertBefore(entry, head.querySelector('#reportBtn') || head.firstChild);
+
+    const shell = document.createElement('div');
+    shell.id = 'advancedLab';
+    shell.className = 'adv-overlay';
+    shell.setAttribute('role', 'dialog');
+    shell.setAttribute('aria-modal', 'true');
+    shell.setAttribute('aria-labelledby', 'advTitle');
+    shell.setAttribute('aria-hidden', 'true');
+    shell.innerHTML = `
+      <div class="adv-card" tabindex="-1">
+        <div class="adv-head">
+          <div><h3 id="advTitle">高级实验</h3><div class="sub">TITRATION · THERMODYNAMICS · SAFETY</div></div>
+          <button id="advClose" class="btn ghost" type="button">关闭</button>
+        </div>
+        <div class="adv-tabs" role="tablist" aria-label="高级实验功能">
+          <button class="adv-tab on" type="button" role="tab" aria-selected="true" data-adv-tab="titration">滴定曲线</button>
+          <button class="adv-tab" type="button" role="tab" aria-selected="false" data-adv-tab="thermo">热力学 / 动力学</button>
+          <button class="adv-tab" type="button" role="tab" aria-selected="false" data-adv-tab="safety">危险试剂</button>
+        </div>
+        <section class="adv-panel on" id="advPanelTitration" data-adv-panel="titration">
+          <p class="adv-note">独立酸碱滴定模型，用于观察 pH 突跃、终点与指示剂范围；不改变实验台上的烧杯。模型采用 25 °C、理想溶液近似。</p>
+          <div class="adv-controls">
+            <label class="adv-field"><span>滴定体系</span><select id="advTitSystem"></select></label>
+            <label class="adv-field"><span>待测液体积 / mL</span><input id="advTitV0" type="number" min="10" max="100" step="5" value="25"></label>
+            <label class="adv-field"><span>待测液浓度 / M</span><input id="advTitC0" type="number" min="0.01" max="1" step="0.01" value="0.1"></label>
+            <label class="adv-field"><span>滴定剂浓度 / M</span><input id="advTitCt" type="number" min="0.01" max="1" step="0.01" value="0.1"></label>
+          </div>
+          <div class="adv-controls">
+            <label class="adv-field"><span>步长 / mL</span><input id="advTitStep" type="number" min="0.1" max="5" step="0.1" value="0.5"></label>
+            <div class="adv-field"><span>操作</span><div class="adv-actions" style="margin:0"><button id="advTitStart" class="adv-btn primary" type="button">开始 / 重置</button><button id="advTitOne" class="adv-btn" type="button">滴加一步</button></div></div>
+            <div class="adv-field"><span>&nbsp;</span><div class="adv-actions" style="margin:0"><button id="advTitAuto" class="adv-btn" type="button">连续滴定</button><button id="advTitCsv" class="adv-btn" type="button">导出 CSV</button></div></div>
+          </div>
+          <div class="adv-chart-wrap"><canvas id="advTitChart" aria-label="滴定曲线"></canvas></div>
+          <div class="adv-legend"><span><i style="background:#007aff"></i>pH 曲线</span><span><i style="background:#ff9f0a"></i>等当点</span><span><i style="background:#ff3b30"></i>当前滴加量</span></div>
+          <div class="adv-metrics">
+            <div class="adv-metric"><div class="k">当前 pH</div><div class="v" id="advTitPh">—</div></div>
+            <div class="adv-metric"><div class="k">已滴加</div><div class="v" id="advTitVol">0.0 <small>mL</small></div></div>
+            <div class="adv-metric"><div class="k">等当点</div><div class="v" id="advTitEq">— <small>mL</small></div></div>
+            <div class="adv-metric"><div class="k">推荐指示剂</div><div class="v" id="advTitIndicator" style="font-size:13px">—</div></div>
+          </div>
+          <div class="adv-status" id="advTitStatus">选择体系后点击“开始 / 重置”。</div>
+        </section>
+        <section class="adv-panel" id="advPanelThermo" data-adv-panel="thermo">
+          <p class="adv-note">基于标准态估算的热力学与 Arrhenius 动力学模型：ΔG = ΔH − TΔS，K = exp(−ΔG/RT)，k = A·exp(−Ea/RT)。不包含活度系数、混合热和相变潜热，适合课堂趋势观察，不等同于精确量热实验。</p>
+          <div class="adv-controls">
+            <label class="adv-field"><span>烧杯</span><select id="advThermoBeaker"><option value="0">烧杯 A</option><option value="1">烧杯 B</option><option value="2">烧杯 C</option></select></label>
+            <label class="adv-field"><span>反应模型</span><select id="advThermoReaction"><option value="auto">自动（最近反应）</option></select></label>
+            <label class="adv-field"><span>图表</span><select id="advThermoChartMode"><option value="rate">速率–温度</option><option value="decay">浓度–时间</option><option value="gibbs">ΔG–温度</option><option value="arrhenius">ln k–1/T</option></select></label>
+            <label class="adv-field"><span>温度 / °C</span><input id="advThermoTemp" type="range" min="0" max="100" step="1" value="25"><output id="advThermoTempOut" style="font-size:11px;color:#6e6e73">25 °C</output></label>
+          </div>
+          <div class="adv-actions"><button id="advThermoApply" class="adv-btn primary" type="button">应用到烧杯</button><button id="advThermoRefresh" class="adv-btn" type="button">刷新体系</button></div>
+          <div class="adv-chart-wrap"><canvas id="advThermoChart" aria-label="热力学与动力学曲线"></canvas></div>
+          <div class="adv-metrics">
+            <div class="adv-metric"><div class="k">ΔH</div><div class="v" id="advThDH">—</div></div>
+            <div class="adv-metric"><div class="k">ΔS</div><div class="v" id="advThDS">—</div></div>
+            <div class="adv-metric"><div class="k">ΔG</div><div class="v" id="advThDG">—</div></div>
+            <div class="adv-metric"><div class="k">平衡常数 K</div><div class="v" id="advThK">—</div></div>
+            <div class="adv-metric"><div class="k">活化能 Ea</div><div class="v" id="advThEa">—</div></div>
+            <div class="adv-metric"><div class="k">相对速率</div><div class="v" id="advThRate">—</div></div>
+            <div class="adv-metric"><div class="k">半衰期估算</div><div class="v" id="advThHalf">—</div></div>
+            <div class="adv-metric"><div class="k">反应级数</div><div class="v" id="advThHeat">—</div></div>
+          </div>
+          <div class="adv-status" id="advThermoStatus">先在实验台加入试剂，或直接使用示例中和反应观察模型。</div>
+        </section>
+        <section class="adv-panel" id="advPanelSafety" data-adv-panel="safety">
+          <p class="adv-note">这里只做虚拟风险演示与操作门禁，不提供现实实验步骤。带彩色角标的试剂需要先完成防护确认；未确认时点击或拖拽会被拦截。</p>
+          <div class="adv-split">
+            <div class="adv-list"><h4>当前体系风险扫描</h4><div id="advSafetyCurrent"></div></div>
+            <div class="adv-list"><h4>防护确认</h4>
+              <div id="advSafetyPending"></div>
+              <div class="adv-safety-toggle"><span>护目镜</span><label class="adv-switch"><input id="advSafeGoggles" type="checkbox"><i></i></label></div>
+              <div class="adv-safety-toggle"><span>防化手套</span><label class="adv-switch"><input id="advSafeGloves" type="checkbox"><i></i></label></div>
+              <div class="adv-safety-toggle"><span>通风橱 / 通风</span><label class="adv-switch"><input id="advSafeHood" type="checkbox"><i></i></label></div>
+              <div class="adv-safety-toggle"><span>远离点火源</span><label class="adv-switch"><input id="advSafeNoIgnition" type="checkbox"><i></i></label></div>
+              <button id="advSafetyConfirm" class="adv-btn primary" type="button" disabled>确认并继续</button>
+            </div>
+          </div>
+          <div class="adv-list" style="margin-top:14px"><h4>危险试剂分级</h4><div id="advHazardList"></div></div>
+          <div class="adv-status" id="advSafetyStatus"></div>
+        </section>
+        <div class="adv-footer"><span>虚拟演示，不构成现实实验操作指导。热力学与动力学数据为教学估算值。</span><span id="advFooterMeta"></span></div>
+      </div>`;
+    document.body.appendChild(shell);
+    const modal = shell;
+    const card = shell.querySelector('.adv-card');
+    const toast = document.createElement('div');
+    toast.className = 'adv-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    document.body.appendChild(toast);
+
+    let lastFocus = null;
+    let activeTab = 'titration';
+    let titTimer = null;
+    let thermoTimer = null;
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('on');
+      clearTimeout(showToast.t);
+      showToast.t = setTimeout(() => toast.classList.remove('on'), 2600);
+    }
+
+    function switchTab(name) {
+      activeTab = name;
+      shell.querySelectorAll('.adv-tab').forEach(b => {
+        const on = b.dataset.advTab === name;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      shell.querySelectorAll('.adv-panel').forEach(p => p.classList.toggle('on', p.dataset.advPanel === name));
+      if (name === 'titration') requestAnimationFrame(drawTitration);
+      if (name === 'thermo') requestAnimationFrame(drawThermo);
+      if (name === 'safety') renderSafety();
+    }
+
+    function openModal(tab) {
+      lastFocus = document.activeElement;
+      modal.classList.add('on');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      if (tab) switchTab(tab);
+      else switchTab(activeTab);
+      const b = currentBeaker(number($('advThermoBeaker').value, 0));
+      if (b) $('advThermoTemp').value = Math.round(b.temp || 25);
+      startThermoTimer();
+      $('advFooterMeta').textContent = 'Beaker A/B/C · ' + (state.beakers[0] ? 'online' : 'offline');
+      setTimeout(() => { card.focus(); drawTitration(); drawThermo(getThermoModel()); renderSafety(); }, 40);
+    }
+
+    function closeModal() {
+      modal.classList.remove('on');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      stopTitAuto();
+      if (thermoTimer) { clearInterval(thermoTimer); thermoTimer = null; }
+      if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+    }
+
+    entry.addEventListener('click', () => openModal('titration'));
+    $('advClose').addEventListener('click', closeModal);
+    shell.addEventListener('click', e => { if (e.target === shell) closeModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('on')) closeModal(); });
+    shell.querySelectorAll('.adv-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.advTab)));
+
+    // ---------- titration ----------
+    const tit = {system:'wa_sb', v0:25, c0:0.1, ct:0.1, step:0.5, va:0, curve:[], eq:25, maxV:50};
+
+    Object.keys(TITRATION_SYSTEMS).forEach(key => {
+      const o = document.createElement('option');
+      o.value = key;
+      o.textContent = TITRATION_SYSTEMS[key].label;
+      $('advTitSystem').appendChild(o);
+    });
+    $('advTitSystem').value = tit.system;
+
+    function titrationPH(systemKey, v0, c0, ct, va) {
+      const s = TITRATION_SYSTEMS[systemKey];
+      const n0 = c0 * v0;
+      const nt = ct * va;
+      const v = Math.max(v0 + va, 0.001);
+      const kind = s.analyte.kind;
+      if (kind === 'strongAcid') {
+        const diff = n0 - nt;
+        if (Math.abs(diff) / v < 1e-8) return 7;
+        return diff > 0 ? clamp(-Math.log10(diff / v), 0, 14) : clamp(14 + Math.log10(-diff / v), 0, 14);
+      }
+      if (kind === 'strongBase') {
+        const diff = n0 - nt;
+        if (Math.abs(diff) / v < 1e-8) return 7;
+        return diff > 0 ? clamp(14 + Math.log10(diff / v), 0, 14) : clamp(-Math.log10(-diff / v), 0, 14);
+      }
+      if (kind === 'weakAcid') {
+        const pKa = s.analyte.pKa;
+        if (va <= 1e-9) return clamp(0.5 * (pKa - Math.log10(Math.max(c0, 1e-9))), 0, 14);
+        if (nt < n0 * 0.999) return clamp(pKa + Math.log10(Math.max(nt, 1e-12) / Math.max(n0 - nt, 1e-12)), 0, 14);
+        if (nt <= n0 * 1.001) return clamp(7 + 0.5 * pKa + 0.5 * Math.log10(Math.max(n0 / v, 1e-9)), 0, 14);
+        return clamp(14 + Math.log10((nt - n0) / v), 0, 14);
+      }
+      const pKb = s.analyte.pKb;
+      if (va <= 1e-9) return clamp(14 - 0.5 * (pKb - Math.log10(Math.max(c0, 1e-9))), 0, 14);
+      if (nt < n0 * 0.999) return clamp(14 - (pKb + Math.log10(Math.max(nt, 1e-12) / Math.max(n0 - nt, 1e-12))), 0, 14);
+      if (nt <= n0 * 1.001) return clamp(7 - 0.5 * pKb - 0.5 * Math.log10(Math.max(n0 / v, 1e-9)), 0, 14);
+      return clamp(-Math.log10((nt - n0) / v), 0, 14);
+    }
+
+    function readTitConfig() {
+      tit.system = $('advTitSystem').value;
+      tit.v0 = clamp(number($('advTitV0').value, 25), 5, 100);
+      tit.c0 = clamp(number($('advTitC0').value, 0.1), 0.001, 2);
+      tit.ct = clamp(number($('advTitCt').value, 0.1), 0.001, 2);
+      tit.step = clamp(number($('advTitStep').value, 0.5), 0.05, 10);
+      const eq = (tit.c0 * tit.v0) / tit.ct;
+      tit.eq = eq;
+      tit.maxV = Math.min(120, Math.max(10, Math.ceil(eq * 2 / 5) * 5));
+    }
+
+    function buildTitCurve() {
+      readTitConfig();
+      const pts = [];
+      for (let v = 0; v <= tit.maxV + 1e-9; v += 0.1) {
+        pts.push({v: +v.toFixed(2), ph: titrationPH(tit.system, tit.v0, tit.c0, tit.ct, v)});
+      }
+      tit.curve = pts;
+      let bestV = tit.eq, best = -1;
+      for (let v = 0.5; v < tit.maxV - 0.5; v += 0.5) {
+        const slope = Math.abs(titrationPH(tit.system, tit.v0, tit.c0, tit.ct, v + 0.1) - titrationPH(tit.system, tit.v0, tit.c0, tit.ct, v - 0.1)) / 0.2;
+        if (slope > best) { best = slope; bestV = v; }
+      }
+      tit.eq = bestV;
+    }
+
+    function startTitration() {
+      stopTitAuto();
+      readTitConfig();
+      tit.va = 0;
+      buildTitCurve();
+      renderTitration();
+    }
+
+    function stepTitration() {
+      readTitConfig();
+      if (!tit.curve.length) startTitration();
+      tit.va = Math.min(tit.maxV, +(tit.va + tit.step).toFixed(2));
+      renderTitration();
+      if (tit.va >= tit.maxV) stopTitAuto();
+    }
+
+    function stopTitAuto() {
+      if (titTimer) { clearInterval(titTimer); titTimer = null; }
+      const b = $('advTitAuto');
+      if (b) b.textContent = '连续滴定';
+    }
+
+    function toggleTitAuto() {
+      if (titTimer) { stopTitAuto(); return; }
+      if (!tit.curve.length) startTitration();
+      $('advTitAuto').textContent = '暂停滴定';
+      titTimer = setInterval(stepTitration, 120);
+    }
+
+    function indicatorFor(systemKey) {
+      if (systemKey === 'wa_sb') return '酚酞 8.2–10.0';
+      if (systemKey === 'wb_sa') return '甲基橙 3.1–4.4';
+      return '电位滴定 / 无';
+    }
+
+    function renderTitration() {
+      readTitConfig();
+      const ph = titrationPH(tit.system, tit.v0, tit.c0, tit.ct, tit.va);
+      $('advTitPh').textContent = ph.toFixed(2);
+      $('advTitVol').innerHTML = tit.va.toFixed(1) + ' <small>mL</small>';
+      $('advTitEq').innerHTML = tit.eq.toFixed(1) + ' <small>mL</small>';
+      $('advTitIndicator').textContent = indicatorFor(tit.system);
+      const diff = tit.va - tit.eq;
+      let status = '已滴加 ' + tit.va.toFixed(1) + ' mL，pH = ' + ph.toFixed(2) + '。';
+      if (tit.va === 0) status = '尚未滴加。等当点约 ' + tit.eq.toFixed(1) + ' mL，推荐指示剂：' + indicatorFor(tit.system) + '。';
+      else if (Math.abs(diff) <= Math.max(0.5, tit.step / 2)) status += ' 已接近等当点，pH 变化最快。';
+      else if (diff < 0) status += ' 距等当点还有 ' + Math.abs(diff).toFixed(1) + ' mL。';
+      else status += ' 已越过等当点 ' + diff.toFixed(1) + ' mL。';
+      const el = $('advTitStatus');
+      el.textContent = status;
+      el.className = 'adv-status' + (Math.abs(diff) <= Math.max(0.5, tit.step / 2) ? ' warn' : '');
+      drawTitration();
+    }
+
+    function drawTitration() {
+      const canvas = $('advTitChart');
+      if (!canvas) return;
+      const box = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(320, box.width - 20 || 680), h = 280;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const pad = {l: 44, r: 20, t: 18, b: 32};
+      const x0 = pad.l, y0 = h - pad.b, x1 = w - pad.r, y1 = pad.t;
+      const maxV = Math.max(10, tit.maxV);
+      const X = v => x0 + (v / maxV) * (x1 - x0);
+      const Y = p => y0 - (clamp(p, 0, 14) / 14) * (y0 - y1);
+      ctx.font = '11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+
+      // indicator bands
+      const bands = [];
+      if (tit.system === 'wa_sb') bands.push({a: 8.2, b: 10, fill: 'rgba(255,159,10,.08)', label: '酚酞'});
+      if (tit.system === 'wb_sa') bands.push({a: 3.1, b: 4.4, fill: 'rgba(255,159,10,.08)', label: '甲基橙'});
+      bands.forEach(band => {
+        ctx.fillStyle = band.fill;
+        ctx.fillRect(x0, Y(band.b), x1 - x0, Y(band.a) - Y(band.b));
+        ctx.fillStyle = 'rgba(122,75,0,.72)';
+        ctx.font = '10px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+        ctx.fillText(band.label, x1 - 42, Y(band.a) - 5);
+      });
+
+      // grid
+      ctx.strokeStyle = 'rgba(0,0,0,.08)'; ctx.lineWidth = 1;
+      for (let p = 0; p <= 14; p += 2) {
+        const y = Y(p);
+        ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+        ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'right'; ctx.fillText(String(p), x0 - 8, y + 3.5);
+      }
+      const xTicks = 6;
+      for (let i = 0; i <= xTicks; i++) {
+        const v = (maxV * i) / xTicks;
+        const x = X(v);
+        ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y0); ctx.stroke();
+        ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'center'; ctx.fillText(v.toFixed(0), x, y0 + 18);
+      }
+      ctx.fillStyle = '#6e6e73'; ctx.textAlign = 'left'; ctx.fillText('pH', x0 - 4, y1 - 4);
+      ctx.textAlign = 'right'; ctx.fillText('V(滴定剂) / mL', x1, y0 + 28);
+
+      // equivalence
+      ctx.strokeStyle = 'rgba(255,159,10,.75)'; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(X(tit.eq), y1); ctx.lineTo(X(tit.eq), y0); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#b26a00'; ctx.textAlign = 'left'; ctx.fillText('等当点 ' + tit.eq.toFixed(1), X(tit.eq) + 5, y1 + 12);
+
+      // curve
+      if (tit.curve.length) {
+        ctx.strokeStyle = '#007aff'; ctx.lineWidth = 2.4; ctx.beginPath();
+        tit.curve.forEach((p, i) => { const x = X(p.v), y = Y(p.ph); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+      }
+      // current point
+      const ph = titrationPH(tit.system, tit.v0, tit.c0, tit.ct, tit.va);
+      const cx = X(tit.va), cy = Y(ph);
+      ctx.strokeStyle = 'rgba(255,59,48,.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(cx, y0); ctx.lineTo(cx, cy); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#ff3b30';
+      ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx, cy, 1.7, 0, Math.PI * 2); ctx.fill();
+    }
+
+    $('advTitStart').addEventListener('click', startTitration);
+    $('advTitOne').addEventListener('click', stepTitration);
+    $('advTitAuto').addEventListener('click', toggleTitAuto);
+    $('advTitCsv').addEventListener('click', () => {
+      if (!tit.curve.length) startTitration();
+      const rows = ['体积_mL,pH'].concat(tit.curve.map(p => p.v.toFixed(2) + ',' + p.ph.toFixed(3)));
+      const blob = new Blob([rows.join('\n')], {type: 'text/csv;charset=utf-8'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'titration-curve.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      showToast('滴定曲线 CSV 已导出');
+    });
+
+    // ---------- thermodynamics / kinetics ----------
+    const thermoKeys = Object.keys(THERMO);
+    thermoKeys.forEach(key => {
+      const o = document.createElement('option');
+      o.value = key;
+      o.textContent = THERMO[key].label;
+      $('advThermoReaction').appendChild(o);
+    });
+
+    function currentBeaker(index) {
+      return state.beakers[clamp(index, 0, 2)] || state.beakers[0];
+    }
+
+    function latestEvent(b) {
+      if (!b) return 'neutral';
+      const arr = Array.from(b.history || []);
+      for (let i = arr.length - 1; i >= 0; i--) if (THERMO[arr[i]]) return arr[i];
+      return 'neutral';
+    }
+
+    function getThermoModel() {
+      const idx = clamp(number($('advThermoBeaker').value, state.selected || 0), 0, 2);
+      const b = currentBeaker(idx);
+      let key = $('advThermoReaction').value;
+      if (key === 'auto') key = latestEvent(b);
+      if (!THERMO[key]) key = 'neutral';
+      const t = THERMO[key];
+      const temp = clamp(number($('advThermoTemp').value, (b && b.temp) || 25), 0, 100);
+      const T = temp + 273.15;
+      const dG = t.dH - temp * t.dS / 1000;
+      let K;
+      try { K = Math.exp(clamp(-dG * 1000 / (R * T), -700, 700)); } catch (e) { K = 0; }
+      const kRel = Math.exp(clamp(-t.Ea * 1000 / R * (1 / T - 1 / 298.15), -700, 700)) * (t.slow ? 0.06 : 1);
+      const kAbs = 0.02 * kRel;
+      const rate = kAbs * Math.max(0.01, ((b && b.vol) || 0) / 100) * 100;
+      const half = kAbs > 1e-12 ? Math.log(2) / kAbs : Infinity;
+      return {idx, b, key, t, temp, dG, K, kRel, kAbs, rate, half};
+    }
+
+    function fmtK(k) {
+      if (!Number.isFinite(k)) return '∞';
+      if (k >= 1e6 || k < 1e-4) return k.toExponential(1);
+      return k.toFixed(2);
+    }
+
+    function fmtNum(v, digits) {
+      if (!Number.isFinite(v)) return '∞';
+      const a = Math.abs(v);
+      if (a >= 10000 || (a > 0 && a < 0.001)) return v.toExponential(1);
+      return v.toFixed(digits == null ? 1 : digits);
+    }
+
+    function renderThermo() {
+      const m = getThermoModel();
+      $('advThermoTempOut').textContent = m.temp.toFixed(0) + ' °C';
+      $('advThDH').textContent = (m.t.dH > 0 ? '+' : '') + m.t.dH.toFixed(1);
+      $('advThDH').innerHTML += ' <small>kJ/mol</small>';
+      $('advThDS').innerHTML = (m.t.dS > 0 ? '+' : '') + m.t.dS.toFixed(0) + ' <small>J/mol·K</small>';
+      $('advThDG').innerHTML = (m.dG > 0 ? '+' : '') + m.dG.toFixed(1) + ' <small>kJ/mol</small>';
+      $('advThK').textContent = fmtK(m.K);
+      $('advThEa').innerHTML = m.t.Ea.toFixed(0) + ' <small>kJ/mol</small>';
+      $('advThRate').innerHTML = fmtNum(m.rate, 2) + ' <small>a.u.</small>';
+      $('advThHalf').innerHTML = Number.isFinite(m.half) ? (m.half < 0.01 ? m.half.toExponential(1) : m.half.toFixed(1)) + ' <small>s</small>' : '∞';
+      $('advThHeat').textContent = 'n = ' + m.t.order;
+
+      const spontaneous = m.dG < 0;
+      const status = $('advThermoStatus');
+      status.className = 'adv-status ' + (spontaneous ? 'good' : 'warn');
+      status.textContent = (spontaneous ? '标准态下 ΔG < 0，反应可自发进行。' : '标准态下 ΔG ≥ 0，需外界输入能量或与自发过程耦合。') +
+        ' 当前模型：' + m.t.label + '。速率方程按 ' + m.t.order + ' 级处理：r = k·c^' + m.t.order + '；温度升高会按 Arrhenius 关系改变速率常数。反应模型为课堂估算。';
+      const note = shell.querySelector('#advThermoStatus');
+      if (note) note.title = m.t.note;
+      drawThermo(m);
+    }
+
+    function drawThermo(m) {
+      const canvas = $('advThermoChart');
+      if (!canvas) return;
+      const box = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(320, box.width - 20 || 680), h = 280;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const pad = {l: 50, r: 24, t: 20, b: 32};
+      const x0 = pad.l, y0 = h - pad.b, x1 = w - pad.r, y1 = pad.t;
+      const mode = $('advThermoChartMode').value;
+      ctx.font = '11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+
+      if (mode === 'gibbs') {
+        const maxT = 100;
+        const vals = [];
+        for (let t = 0; t <= maxT; t += 2) vals.push({t, g: m.t.dH - t * m.t.dS / 1000});
+        let lo = Math.min(0, ...vals.map(v => v.g));
+        let hi = Math.max(0, ...vals.map(v => v.g));
+        const span = Math.max(1, hi - lo);
+        lo -= span * 0.08; hi += span * 0.08;
+        const X = t => x0 + (t / maxT) * (x1 - x0);
+        const Y = g => y0 - (g - lo) / (hi - lo) * (y0 - y1);
+        ctx.strokeStyle = 'rgba(0,0,0,.08)';
+        for (let i = 0; i <= 5; i++) {
+          const y = y0 - i * (y0 - y1) / 5;
+          ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+          ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'right'; ctx.fillText((lo + (hi - lo) * i / 5).toFixed(1), x0 - 7, y + 3);
+        }
+        for (let i = 0; i <= 5; i++) {
+          const t = maxT * i / 5, x = X(t);
+          ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y0); ctx.stroke();
+          ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'center'; ctx.fillText(t.toFixed(0), x, y0 + 18);
+        }
+        const zero = Y(0);
+        ctx.strokeStyle = 'rgba(255,59,48,.6)'; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(x0, zero); ctx.lineTo(x1, zero); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.strokeStyle = '#5e5ce6'; ctx.lineWidth = 2.4; ctx.beginPath();
+        vals.forEach((p, i) => { const x = X(p.t), y = Y(p.g); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+        ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(X(m.temp), Y(m.dG), 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6e6e73'; ctx.textAlign = 'left'; ctx.fillText('ΔG / kJ·mol⁻¹', x0 - 4, y1 - 5);
+        ctx.textAlign = 'right'; ctx.fillText('温度 / °C', x1, y0 + 28);
+      } else if (mode === 'arrhenius') {
+        const xMin = 1000 / 373.15, xMax = 1000 / 273.15;
+        const vals = [];
+        for (let t = 0; t <= 100; t += 2) {
+          const inv = 1000 / (t + 273.15);
+          const lnk = -m.t.Ea * 1000 / R * (1 / (t + 273.15) - 1 / 298.15);
+          vals.push({t, inv, lnk});
+        }
+        let lo = Math.min(...vals.map(v => v.lnk)) - 1;
+        let hi = Math.max(...vals.map(v => v.lnk)) + 1;
+        const X = inv => x0 + (inv - xMin) / (xMax - xMin) * (x1 - x0);
+        const Y = v => y0 - (v - lo) / (hi - lo) * (y0 - y1);
+        ctx.strokeStyle = 'rgba(0,0,0,.08)';
+        for (let i = 0; i <= 5; i++) {
+          const y = y0 - i * (y0 - y1) / 5;
+          ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+          ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'right'; ctx.fillText((lo + (hi - lo) * i / 5).toFixed(1), x0 - 7, y + 3);
+        }
+        for (let i = 0; i <= 5; i++) {
+          const inv = xMin + (xMax - xMin) * i / 5, x = X(inv);
+          ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y0); ctx.stroke();
+          ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'center'; ctx.fillText(inv.toFixed(2), x, y0 + 18);
+        }
+        ctx.strokeStyle = '#5e5ce6'; ctx.lineWidth = 2.4; ctx.beginPath();
+        vals.forEach((p, i) => { const x = X(p.inv), y = Y(p.lnk); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+        const invNow = 1000 / (m.temp + 273.15);
+        const lnNow = -m.t.Ea * 1000 / R * (1 / (m.temp + 273.15) - 1 / 298.15);
+        ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(X(invNow), Y(lnNow), 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6e6e73'; ctx.textAlign = 'left'; ctx.fillText('ln(k/k₂₉₈)', x0 - 4, y1 - 5);
+        ctx.textAlign = 'right'; ctx.fillText('1000/T / K⁻¹', x1, y0 + 28);
+      } else if (mode === 'rate') {
+        const maxT = 100;
+        const vals = [];
+        for (let t = 0; t <= maxT; t += 2) {
+          const T = t + 273.15;
+          const k = Math.exp(clamp(-m.t.Ea * 1000 / R * (1 / T - 1 / 298.15), -700, 700)) * (m.t.slow ? 0.06 : 1);
+          vals.push({t, k});
+        }
+        const maxK = Math.max.apply(null, vals.map(v => v.k)) || 1;
+        const X = t => x0 + (t / maxT) * (x1 - x0);
+        const Y = k => y0 - (k / maxK) * (y0 - y1);
+        ctx.strokeStyle = 'rgba(0,0,0,.08)';
+        for (let i = 0; i <= 5; i++) {
+          const y = y0 - i * (y0 - y1) / 5;
+          ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+          ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'right'; ctx.fillText((maxK * i / 5).toFixed(2), x0 - 7, y + 3);
+        }
+        for (let i = 0; i <= 5; i++) {
+          const t = maxT * i / 5, x = X(t);
+          ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y0); ctx.stroke();
+          ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'center'; ctx.fillText(t.toFixed(0), x, y0 + 18);
+        }
+        ctx.strokeStyle = '#5e5ce6'; ctx.lineWidth = 2.4; ctx.beginPath();
+        vals.forEach((p, i) => { const x = X(p.t), y = Y(p.k); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+        const cx = X(m.temp), cy = Y(Math.exp(clamp(-m.t.Ea * 1000 / R * (1 / (m.temp + 273.15) - 1 / 298.15), -700, 700)) * (m.t.slow ? 0.06 : 1));
+        ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.arc(cx, cy, 4.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6e6e73'; ctx.textAlign = 'left'; ctx.fillText('相对速率 k(T)', x0 - 4, y1 - 4);
+        ctx.textAlign = 'right'; ctx.fillText('温度 / °C', x1, y0 + 28);
+      } else {
+        const maxTime = 120;
+        const k = Math.max(0.0005, m.kAbs);
+        const X = t => x0 + (t / maxTime) * (x1 - x0);
+        const Y = c => y0 - clamp(c, 0, 1) * (y0 - y1);
+        ctx.strokeStyle = 'rgba(0,0,0,.08)';
+        for (let i = 0; i <= 5; i++) {
+          const y = y0 - i * (y0 - y1) / 5;
+          ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+          ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'right'; ctx.fillText((i / 5).toFixed(1), x0 - 7, y + 3);
+        }
+        for (let i = 0; i <= 6; i++) {
+          const t = maxTime * i / 6, x = X(t);
+          ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y0); ctx.stroke();
+          ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'center'; ctx.fillText(t.toFixed(0), x, y0 + 18);
+        }
+        ctx.strokeStyle = '#5e5ce6'; ctx.lineWidth = 2.4; ctx.beginPath();
+        for (let t = 0; t <= maxTime; t += 1) {
+          const c = Math.exp(-k * t), x = X(t), y = Y(c);
+          if (t) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+        ctx.fillStyle = '#6e6e73'; ctx.textAlign = 'left'; ctx.fillText('c / c₀', x0 - 4, y1 - 4);
+        ctx.textAlign = 'right'; ctx.fillText('时间 / s', x1, y0 + 28);
+      }
+    }
+
+    $('advThermoReaction').addEventListener('change', renderThermo);
+    $('advThermoBeaker').addEventListener('change', () => {
+      const b = currentBeaker(number($('advThermoBeaker').value, 0));
+      if (b) $('advThermoTemp').value = Math.round(b.temp || 25);
+      renderThermo();
+    });
+    $('advThermoChartMode').addEventListener('change', renderThermo);
+    $('advThermoTemp').addEventListener('input', renderThermo);
+    $('advThermoApply').addEventListener('click', () => {
+      const m = getThermoModel();
+      const temp = clamp(number($('advThermoTemp').value, 25), 0, 100);
+      lab.setTemp(m.idx, temp);
+      showToast('已把烧杯 ' + String.fromCharCode(65 + m.idx) + ' 的温度设为 ' + temp.toFixed(0) + ' °C');
+      renderThermo();
+    });
+    $('advThermoRefresh').addEventListener('click', () => {
+      const b = currentBeaker(number($('advThermoBeaker').value, 0));
+      if (b) $('advThermoTemp').value = Math.round(b.temp || 25);
+      renderThermo();
+    });
+
+    // ---------- hazardous reagents ----------
+    function renderSafety() {
+      const b = currentBeaker(state.selected == null ? 0 : state.selected);
+      const current = $('advSafetyCurrent');
+      const alerts = [];
+      const aq = (b && b.aq) || {};
+      if ((aq['H+'] || 0) > 0.004 && ((aq['MnO4-'] || 0) > 1e-6 || (aq['Cr2O7'] || 0) > 1e-6)) {
+        alerts.push('检测到酸性体系与强氧化剂同杯，虚拟风险等级升高。');
+      }
+      if (((aq['C2H5OH'] || 0) > 0.002 || (aq['C6H6'] || 0) > 0.001) && ((aq['MnO4-'] || 0) > 1e-6 || (aq['Cr2O7'] || 0) > 1e-6)) {
+        alerts.push('检测到有机还原性物质与氧化剂同杯，虚拟风险等级升高。');
+      }
+      if ((b && b.temp > 60) && ((aq['C2H5OH'] || 0) > 0.002 || (aq['CH3OH'] || 0) > 0.002)) {
+        alerts.push('体系温度较高且含低沸点可燃物，虚拟蒸气风险升高。');
+      }
+      if ((b && b.gas && (b.gas['H2'] || 0) > 0.002) && b.temp > 60) {
+        alerts.push('体系内有可燃气体且温度较高，虚拟点火风险升高。');
+      }
+      current.innerHTML = alerts.length ? alerts.map(a => '<div class="adv-hazard-item"><strong>风险提示</strong><span>' + esc(a) + '</span></div>').join('') : '<div class="adv-empty">当前未检测到高风险组合。带彩色角标的试剂仍需防护确认。</div>';
+
+      const pending = $('advSafetyPending');
+      pending.innerHTML = pendingHazard ? `<div class="adv-hazard-item"><strong>${esc(pendingHazard.name)} · ${esc(pendingHazard.formula || '')}</strong><div>${pendingHazard.types.map(t => `<span class="adv-badge ${HAZ[t].cls}">${HAZ[t].label}</span>`).join('')}</div><span>${pendingHazard.types.map(t => HAZ[t].tip).join('；')}</span></div>` : '<div class="adv-empty">点击带彩色角标的试剂后，这里会显示待确认项目。</div>';
+      const req = pendingHazard ? requiredFor(pendingHazard.types) : {goggles:false, gloves:false, hood:false, noIgnition:false};
+      const can = pendingHazard && req.goggles === safety.goggles && req.gloves === safety.gloves && req.hood === safety.hood && req.noIgnition === safety.noIgnition;
+      const btn = $('advSafetyConfirm');
+      btn.disabled = !can;
+      btn.textContent = pendingHazard ? (can ? '确认并继续' : '请完成所需防护') : '确认并继续';
+      const status = $('advSafetyStatus');
+      status.className = 'adv-status ' + (pendingHazard ? 'warn' : '');
+      status.textContent = pendingHazard ? '本次操作需要：' + [
+        req.goggles ? '护目镜' : '', req.gloves ? '防化手套' : '', req.hood ? '通风橱' : '', req.noIgnition ? '远离点火源' : ''
+      ].filter(Boolean).join('、') + '。确认后返回试剂架再次点击该试剂。' : '未选择待确认试剂。';
+
+      $('advSafeGoggles').checked = safety.goggles;
+      $('advSafeGloves').checked = safety.gloves;
+      $('advSafeHood').checked = safety.hood;
+      $('advSafeNoIgnition').checked = safety.noIgnition;
+      $('advHazardList').innerHTML = Object.keys(HAZ).map(k => `<div class="adv-hazard-item"><strong><span class="adv-badge ${HAZ[k].cls}">${HAZ[k].label}</span></strong><span>${esc(HAZ[k].tip)}</span></div>`).join('');
+    }
+
+    function showSafety(r, types) {
+      pendingHazard = {id: r.id, name: r.name, formula: r.formula, types: types.slice()};
+      openModal('safety');
+    }
+
+    ['goggles','gloves','hood','noIgnition'].forEach(k => {
+      const cb = $({goggles:'advSafeGoggles', gloves:'advSafeGloves', hood:'advSafeHood', noIgnition:'advSafeNoIgnition'}[k]);
+      cb.addEventListener('change', () => { safety[k] = cb.checked; renderSafety(); });
+    });
+    $('advSafetyConfirm').addEventListener('click', () => {
+      if (!pendingHazard) return;
+      const req = requiredFor(pendingHazard.types);
+      if (req.goggles !== safety.goggles || req.gloves !== safety.gloves || req.hood !== safety.hood || req.noIgnition !== safety.noIgnition) return;
+      approved.add(pendingHazard.id);
+      showToast('已确认 ' + pendingHazard.name + ' 的虚拟防护条件，可返回试剂架添加');
+      pendingHazard = null;
+      renderSafety();
+      setTimeout(() => { if (modal.classList.contains('on') && activeTab === 'safety') closeModal(); }, 500);
+    });
+
+    function hazardBlocked(e) {
+      if (e.target.closest && e.target.closest('#advancedLab')) return false;
+      const card = e.target.closest && e.target.closest('.reagent');
+      const beaker = e.target.closest && e.target.closest('.beaker-card');
+      const r = card ? lab.reagent(card.dataset.id) : (beaker ? lab.reagent(state.active) : null);
+      if (!r) return false;
+      const hs = hazardFor(r);
+      if (!hs.length) return false;
+      const req = requiredFor(hs);
+      const ok = approved.has(r.id) && req.goggles === safety.goggles && req.gloves === safety.gloves && req.hood === safety.hood && req.noIgnition === safety.noIgnition;
+      if (ok) return false;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      showSafety(r, hs);
+      return true;
+    }
+    document.addEventListener('click', hazardBlocked, true);
+    document.addEventListener('dragstart', hazardBlocked, true);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') hazardBlocked(e);
+    }, true);
+
+    function decorateHazards() {
+      const list = $('reagentList');
+      if (!list) return;
+      list.querySelectorAll('.reagent[data-id]:not([data-hazard])').forEach(card => {
+        const r = lab.reagent(card.dataset.id);
+        const hs = hazardFor(r);
+        card.dataset.hazard = hs.join(',') || 'none';
+        if (!hs.length) return;
+        const main = hs[0];
+        const badge = document.createElement('span');
+        badge.className = 'hazard-bookmark ' + HAZ[main].cls;
+        badge.textContent = HAZ[main].short;
+        badge.title = hs.map(t => HAZ[t].label).join(' · ');
+        card.appendChild(badge);
+      });
+    }
+    let badgeQueued = false;
+    const list = $('reagentList');
+    if (list) {
+      new MutationObserver(() => {
+        if (badgeQueued) return;
+        badgeQueued = true;
+        requestAnimationFrame(() => { badgeQueued = false; decorateHazards(); });
+      }).observe(list, {childList: true, subtree: true});
+      decorateHazards();
+    }
+
+    // ---------- lifecycle ----------
+    function startThermoTimer() {
+      if (thermoTimer) clearInterval(thermoTimer);
+      thermoTimer = setInterval(() => {
+        if (!modal.classList.contains('on') || activeTab !== 'thermo') return;
+        const b = currentBeaker(number($('advThermoBeaker').value, 0));
+        if (b && document.activeElement !== $('advThermoTemp')) $('advThermoTemp').value = Math.round(b.temp || 25);
+        renderThermo();
+      }, 900);
+    }
+
+    // redraw on resize
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (!modal.classList.contains('on')) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { drawTitration(); drawThermo(getThermoModel()); }, 120);
+    });
+
+    // initial chart once the shell exists (hidden, but gives predictable state)
+    startTitration();
+    renderThermo();
+    renderSafety();
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

@@ -1,4 +1,4 @@
-const CACHE = 'virtual-chemistry-lab-v15';
+const CACHE = 'virtual-chemistry-lab-v17';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
@@ -9,8 +9,10 @@ const ASSETS = [
   './css/panels.css?v=7',
   './css/responsive.css?v=8',
   './css/theme.css?v=21',
+  './css/advanced.css?v=1',
   './js/reagent-catalog.js?v=2',
-  './js/app.js?v=26',
+  './js/app.js?v=27',
+  './js/advanced-lab.js?v=1',
   './js/stage3d.bundle.js?v=15',
   './icons/icon-192.png',
   './icons/icon-512.png',

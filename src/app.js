@@ -4872,7 +4872,18 @@ function init(){
 
 window.__lab={
   state:state,
-  add:function(i,id){ addReagentTo(i,id); },
+  add:function(i,id,ml){ addReagentTo(i,id,ml); },
+  setTemp:function(i,t){
+    const b=state.beakers[i];
+    if(!b) return null;
+    b.temp=Math.max(0,Math.min(120,Number(t)||25));
+    b.heating=false; b.heatManual=false; b.heatLamp=false; b.heatKJ=0;
+    b.steam=b.vol>0 && b.temp>=78;
+    sync();
+    return b.temp;
+  },
+  reagents:REAGENTS,
+  reagent:function(id){ return REAGENT_BY_ID[id]||null; },
   empty:function(i){ emptyBeaker(state.beakers[i]); },
   reset:resetAll,
   heat:function(i){ toggleHeat(state.beakers[i]); },
