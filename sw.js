@@ -1,16 +1,16 @@
-const CACHE = 'virtual-chemistry-lab-v9';
+const CACHE = 'virtual-chemistry-lab-v10';
 const ASSETS = [
   './index.html',
   './manifest.webmanifest',
   './css/base.css?v=7',
   './css/layout.css?v=7',
-  './css/shelf.css?v=7',
+  './css/shelf.css?v=8',
   './css/bench.css?v=7',
   './css/panels.css?v=7',
   './css/responsive.css?v=8',
   './css/theme.css?v=16',
   './js/nb-reagents.js?v=3',
-  './js/app.js?v=20',
+  './js/app.js?v=21',
   './js/stage3d.bundle.js?v=12',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -58,4 +58,5 @@ self.addEventListener('fetch', event => {
     })
   );
 });
+
 

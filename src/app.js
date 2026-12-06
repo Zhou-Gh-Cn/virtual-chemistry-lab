@@ -2547,8 +2547,25 @@ function makeApp(kind,x,y,extra){
 }
 
 function defaultApparatus(){
-  // 默认保持空桌面：需要哪种器材，再从左侧「器材」栏拖出来。
-  return [];
+  // 初始桌面保留少量不同类别的器材：不再只有三只同类烧杯，也不会堆满桌面。
+  return [
+    makeApp('lamp', 14, 76),
+    makeApp('stand', 80, 68),
+    makeApp('tube', 38, 70)
+  ];
+}
+
+function appOrdinal(a){
+  if(!a) return 0;
+  const same=state.apparatus.filter(function(x){ return x.kind===a.kind; });
+  return same.length>1?(same.indexOf(a)+1):0;
+}
+
+function appDisplayName(a){
+  const def=EQUIP_BY_ID[a&&a.kind];
+  if(!def) return '器材';
+  const n=appOrdinal(a);
+  return def.name+(n?(' '+n):'');
 }
 
 function resetApparatus(){
@@ -3005,6 +3022,7 @@ function findSnapCandidate(a){
   const consider=function(target, rule){
     if(!target || (!target.isBeaker && target.uid===a.uid)) return;
     if(!target.isBeaker && descendants.indexOf(target)>=0) return;
+    if(!target.isBeaker && rule.requiresAbsent && appChildren(target.uid).some(function(k){ return k.kind===rule.requiresAbsent; })) return;
     const pos=assemblyPosition(target, rule);
     const nearTarget=Math.abs(a.x-target.x)<=18 && Math.abs(a.y-target.y)<=24;
     const nearPos=Math.abs(a.x-pos.x)<=13 && Math.abs(a.y-pos.y)<=17;
@@ -3016,7 +3034,6 @@ function findSnapCandidate(a){
   };
   ASSEMBLY_RULES.forEach(function(rule){
     if(rule.child!==a.kind) return;
-    if(rule.requiresAbsent && state.apparatus.some(function(x){ return x.kind===rule.requiresAbsent; })) return;
     rule.targets.forEach(function(kind){
       if(kind==='beaker'){
         beakerTargets.forEach(function(target){ consider(target, rule); });
@@ -3207,6 +3224,7 @@ function renderApparatus(){
     el.classList.toggle('assembly-root', kids.length>0);
     el.classList.toggle('beaker-linked', !!beakerParent);
     el.dataset.uid=a.uid;
+    el.dataset.kind=a.kind;
     el.dataset.lit=a.lit?'true':'false';
     el.dataset.lid=a.lid?'true':'false';
     el.dataset.steam=a.steam?'true':'false';
@@ -3226,22 +3244,33 @@ function renderApparatus(){
     el.style.zIndex=z;
     const extra=(a.gas?(' · '+gasLabel(a.gas.id)):(a.reading?(' · '+a.reading):''))+appHeatExtra(a);
     const tubeText=(a.kind==='delivery' && (a.tubeA||a.tubeB))?(' · '+tubeTitle(a)):'';
-    el.title=def.name+extra+tubeText+(beakerParent?(' · 连接烧杯 '+beakerParent.name):'')+(assembled?' · 已组装':'')+' · '+def.desc;
+    const display=appDisplayName(a);
+    el.tabIndex=0;
+    el.setAttribute('role','button');
+    el.setAttribute('aria-label',display+'，'+def.desc+(assembled?'，已组装':'')+'；拖动调整位置，按回车操作');
+    el.title=display+extra+tubeText+(beakerParent?(' · 连接烧杯 '+beakerParent.name):'')+(assembled?' · 已组装':'')+' · '+def.desc;
     el.innerHTML='<div class="app-inner">'+apparatusInner(a)+'</div>'+
       (kids.length?'<div class="app-badge">组装 · '+appGroupTitle(a)+'</div>':
        beakerParent?'<div class="app-badge">连接 · 烧杯 '+beakerParent.name+'</div>':'')+
-      '<div class="app-label">'+def.name+extra+'</div>';
+      '<div class="app-label">'+display+extra+'</div>';
     if(a.kind==='delivery'){
       el.addEventListener('pointerdown', function(ev){ bindTubeDrag(ev, el, a); });
     }else{
       el.addEventListener('pointerdown', function(ev){ bindAppDrag(ev, el, a); });
     }
+    el.addEventListener('keydown', function(ev){
+      if(ev.key==='Enter' || ev.key===' ' || ev.key==='Spacebar'){
+        ev.preventDefault();
+        interactApp(a);
+      }
+    });
     (beakerParent && attachLayer ? attachLayer : layer).appendChild(el);
   });
   updateTubeLinkedClasses();
   renderTubeLayer();
   renderAssemblyLinks();
   updateDeskStatus();
+  updateEquipCounts();
 }
 
 function updateDeskStatus(){
@@ -3250,8 +3279,25 @@ function updateDeskStatus(){
   const lit=state.apparatus.filter(function(a){ return a.kind==='lamp' && a.lit; }).length;
   const mounted=state.apparatus.filter(function(a){ return !!a.parentUid; }).length;
   const linkedTubes=state.apparatus.filter(function(a){ return a.kind==='delivery' && a.tubeA && a.tubeB; }).length;
+  const kinds=new Set(state.apparatus.map(function(a){ return a.kind; })).size;
   const count=mounted+linkedTubes;
-  el.textContent='桌面 '+state.apparatus.length+' 件器材'+(count?(' · 组装 '+count+' 件'):'')+(lit?(' · 酒精灯 '+lit+' 盏点燃'):'');
+  el.textContent='桌面 '+state.apparatus.length+' 件器材'+(kinds?(' · '+kinds+' 类'):'')+(count?(' · 组装 '+count+' 件'):'')+(lit?(' · 酒精灯 '+lit+' 盏点燃'):'');
+}
+
+function updateEquipCounts(){
+  const counts={};
+  state.apparatus.forEach(function(a){ counts[a.kind]=(counts[a.kind]||0)+1; });
+  document.querySelectorAll('.equip').forEach(function(el){
+    const n=counts[el.dataset.eid]||0;
+    let badge=el.querySelector('.equip-count');
+    if(n>1){
+      if(!badge){ badge=document.createElement('span'); badge.className='equip-count'; el.appendChild(badge); }
+      badge.textContent='×'+n;
+      badge.setAttribute('aria-label','桌面已有 '+n+' 件');
+    }else if(badge){
+      badge.remove();
+    }
+  });
 }
 
 function bindAppDrag(ev, el, a){
@@ -3321,19 +3367,21 @@ function addApparatus(kind,x,y){
   state.activeEquip=null;
   const eqs0=document.querySelectorAll('.equip');
   for(let i=0;i<eqs0.length;i++) eqs0[i].classList.remove('selected');
-  const existing=state.apparatus.find(function(a){ return a.kind===kind; });
-  if(existing){
-    state.selectedApp=existing.uid;
-    renderApparatus();
-    updateLampHeating();
-    toast('桌面上已经有「'+def.name+'」');
+  const same=state.apparatus.filter(function(a){ return a.kind===kind; });
+  if(state.apparatus.length>=30){
+    toast('桌面器材已经很多了，先移除或重置一些');
     return;
   }
-  if(state.apparatus.length>=20){
-    toast('桌面器材已经很多了，先移除一些');
-    return;
+  let px=x, py=y;
+  const near=same.find(function(a){ return Math.abs(a.x-px)<6 && Math.abs(a.y-py)<6; });
+  if(near){
+    const n=same.length;
+    const ring=Math.floor((n+1)/2);
+    const dx=Math.min(18,5+ring*4)*(n%2?1:-1);
+    const dy=Math.min(12,5+ring*2)*(n%4<2?1:-1);
+    px=x+dx; py=y+dy;
   }
-  const a=makeApp(kind,x,y);
+  const a=makeApp(kind,px,py);
   if(!a) return;
   state.apparatus.push(a);
   state.selectedApp=a.uid;
@@ -3341,7 +3389,12 @@ function addApparatus(kind,x,y){
   const eqs=document.querySelectorAll('.equip');
   for(let i=0;i<eqs.length;i++) eqs[i].classList.remove('selected');
   renderApparatus();
+  renderInfo();
   updateLampHeating();
+  if(kind!=='delivery'){
+    const n=same.length+1;
+    toast(n>1?('已放置第 '+n+' 个「'+def.name+'」，拖动可调整位置'):('已放置「'+def.name+'」'));
+  }
   if(kind==='delivery'){
     const n=autoConnectTube(a,80);
     if(n){
@@ -3351,6 +3404,7 @@ function addApparatus(kind,x,y){
     }else{
       toast('已放置「导管」，拖动两端接口连接器材');
     }
+    renderInfo();
     return;
   }
   if(!tryAssemble(a)) toast('已把「'+def.name+'」放到桌面');
@@ -4228,8 +4282,9 @@ function renderInfo(){
   const a=state.selectedApp?state.apparatus.find(function(x){ return x.uid===state.selectedApp; }):null;
   if(a){
     const def=EQUIP_BY_ID[a.kind]||{name:a.kind,en:'APPARATUS'};
+    const who='APPARATUS · '+def.en+(appOrdinal(a)?(' '+appOrdinal(a)):'');
     if(a.kind==='longfunnel'){
-      $('infoWho').textContent='APPARATUS · '+def.en;
+      $('infoWho').textContent=who;
       $('iVol').textContent=a.vol>0?volText(a.vol):'空漏斗';
       $('iTemp').textContent='—';
       $('iPh').textContent='—';
@@ -4244,7 +4299,7 @@ function renderInfo(){
       if(box){ box.innerHTML=ctrl.join(''); box.classList.add('active'); }
       return;
     }
-    $('infoWho').textContent='APPARATUS · '+def.en;
+    $('infoWho').textContent=who;
     $('iVol').textContent=a.kind==='gasjar'?(a.gas?((a.gas.amount*1000).toFixed(0)+' mmol 气体'):'空瓶'):(isVesselApp(a)?volText(a.vol):'—');
     $('iTemp').textContent=isHeatableApp(a)?(a.temp.toFixed(1)+' °C'):'—';
     $('iPh').textContent='—';
