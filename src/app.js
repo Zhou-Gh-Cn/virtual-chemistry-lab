@@ -217,11 +217,16 @@ for(const r of REAGENTS){
   REAGENT_STATS[r.cat]=(REAGENT_STATS[r.cat]||0)+1;
 }
 
+const CO2_REACTION_IDS = new Set([
+  'carbonate_h','bicarbonate_h','caco3_h','caco3p_h','cuco3_h','baco3_h',
+  'acetic_co3','acetic_hco3','acetic_caco3'
+]);
+
 const TASKS = [
   {id:'neutral', no:'01', title:'中和反应', desc:'让溶液接近中性（pH 6.5–7.5）',
    test:()=>state.beakers.some(b=>b.vol>=40 && b.history.has('neutral') && pHof(b)>=6.5 && pHof(b)<=7.5)},
   {id:'co2', no:'02', title:'制取二氧化碳', desc:'酸与碳酸盐反应，看到 CO₂ 气泡',
-   test:()=>state.beakers.some(b=>(b.gas['CO2']||0)>0.0005)},
+   test:()=>state.beakers.some(b=>(b.gas['CO2']||0)>0.0005 && Array.from(b.history).some(id=>CO2_REACTION_IDS.has(id)))},
   {id:'cuoh2', no:'03', title:'生成蓝色沉淀', desc:'硫酸铜与碱反应，得到 Cu(OH)₂',
    test:()=>state.beakers.some(b=>(b.precip['Cu(OH)2']||0)>0.003)},
   {id:'agcl', no:'04', title:'生成白色沉淀', desc:'硝酸银遇 Cl⁻，生成白色 AgCl',
@@ -1898,6 +1903,14 @@ function pourBeaker(from,dst){
     b.crystals=Math.max(b.crystals,src.crystals*f);
     src.crystals=Math.max(0,src.crystals*(1-f));
   }
+  // 气体按转移液体的比例分配，避免倾倒后气体全部留在原烧杯。
+  for(const key in src.gas){
+    const move=src.gas[key]*f;
+    if(move<=EPS) continue;
+    b.gas[key]=(b.gas[key]||0)+move;
+    src.gas[key]=Math.max(0,src.gas[key]-move);
+    if(src.gas[key]<=EPS) delete src.gas[key];
+  }
 
   src.vol=Math.max(0,src.vol-amount);
   b.vol=Math.min(MAX_VOL,b.vol+amount);
@@ -1968,10 +1981,15 @@ function templateReset(){
   state.apparatus=[];
   state.selected=0;
   state.selectedApp=null;
+  state.active=null;
   state.activeEquip=null;
   state.pourFrom=null;
   state.tubeDrag=null;
   state.doseScale=1;
+  for(const k in state.tasks) state.tasks[k]=false;
+  state.history=new Set();
+  state.gasFlowSeen=false;
+  state.usedDropper=false;
   state.log=[];
   const cleanLogFrom=state.log.length;
   state.beakers.forEach(function(b){ emptyBeaker(b); });
@@ -1980,6 +1998,10 @@ function templateReset(){
   renderApparatus();
   updateLampHeating();
   renderInfo();
+  renderTasks();
+  syncDoseButtons();
+  clearShelfSelection();
+  syncBeakerSelectionUI();
 }
 
 function renderTemplateGrid(){
@@ -1998,19 +2020,63 @@ function renderTemplateGrid(){
   });
 }
 
+let modalReturnFocus=null;
+
+function dialogFocusables(wrap){
+  if(!wrap) return [];
+  return Array.prototype.filter.call(
+    wrap.querySelectorAll('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])'),
+    function(el){ return !el.disabled && el.getClientRects().length > 0; }
+  );
+}
+
+function openDialog(wrap, displayClass){
+  if(!wrap) return;
+  const wasOpen=wrap.classList.contains(displayClass);
+  if(!wasOpen) modalReturnFocus=document.activeElement;
+  wrap.classList.add(displayClass);
+  wrap.setAttribute('aria-hidden','false');
+  document.body.classList.add('modal-open');
+  const card=wrap.querySelector('.help-card,.template-card')||wrap;
+  requestAnimationFrame(function(){
+    if(card && typeof card.focus==='function') card.focus({preventScroll:true});
+  });
+}
+
+function closeDialog(wrap, displayClass){
+  if(!wrap) return;
+  wrap.classList.remove(displayClass);
+  wrap.setAttribute('aria-hidden','true');
+  const anyOpen=document.querySelector('#help.open,#templates.on,#report.on');
+  if(!anyOpen){
+    document.body.classList.remove('modal-open');
+    if(modalReturnFocus && typeof modalReturnFocus.focus==='function'){
+      modalReturnFocus.focus({preventScroll:true});
+    }
+    modalReturnFocus=null;
+  }
+}
+
+function openHelp(){ openDialog($('help'),'open'); }
+function closeHelp(){ closeDialog($('help'),'open'); }
+
+function closeOpenDialog(){
+  const open=document.querySelector('#help.open,#templates.on,#report.on');
+  if(!open) return;
+  if(open.id==='help') closeHelp();
+  else if(open.id==='templates') closeTemplates();
+  else if(open.id==='report') closeReport();
+}
+
 function openTemplates(){
   const wrap=$('templates');
   if(!wrap) return;
   renderTemplateGrid();
-  wrap.classList.add('on');
-  wrap.setAttribute('aria-hidden','false');
+  openDialog(wrap,'on');
 }
 
 function closeTemplates(){
-  const wrap=$('templates');
-  if(!wrap) return;
-  wrap.classList.remove('on');
-  wrap.setAttribute('aria-hidden','true');
+  closeDialog($('templates'),'on');
 }
 
 function applyTemplate(id){
@@ -2117,14 +2183,10 @@ function openReport(){
   buildReport();
   const wrap=$('report');
   if(!wrap) return;
-  wrap.classList.add('on');
-  wrap.setAttribute('aria-hidden','false');
+  openDialog(wrap,'on');
 }
 function closeReport(){
-  const wrap=$('report');
-  if(!wrap) return;
-  wrap.classList.remove('on');
-  wrap.setAttribute('aria-hidden','true');
+  closeDialog($('report'),'on');
 }
 function exportReport(){
   const text=reportText();
@@ -2175,6 +2237,7 @@ function buildShelf(){
   const search=$('shelfSearch');
   if(search){
     search.placeholder=tab==='reagent'?'搜索试剂 / 分子式':'搜索器材 / 规格';
+    search.setAttribute('aria-label', tab==='reagent'?'搜索试剂':'搜索器材');
     if(!search.dataset.bound){
       search.dataset.bound='1';
       search.addEventListener('input', function(){
@@ -2240,6 +2303,10 @@ function renderReagentList(){
     el.className='reagent';
     el.draggable=true;
     el.dataset.id=r.id;
+    el.tabIndex=0;
+    el.setAttribute('role','button');
+    el.setAttribute('aria-label',r.name+' '+r.formula+'，按回车选中');
+    el.setAttribute('aria-pressed','false');
     el.title=r.name+' · '+r.formula+' · '+r.cat;
     el.innerHTML =
       '<i class="tp" style="background:'+(TYPE_COLOR[r.cat]||'#8fa3c0')+'"></i>'+
@@ -2261,6 +2328,12 @@ function renderReagentList(){
     el.addEventListener('click', function(){
       selectReagent(r.id, el);
     });
+    el.addEventListener('keydown', function(e){
+      if(e.key==='Enter' || e.key===' ' || e.key==='Spacebar'){
+        e.preventDefault();
+        selectReagent(r.id, el);
+      }
+    });
     frag.appendChild(el);
   }
   list.appendChild(frag);
@@ -2270,9 +2343,15 @@ function selectReagent(id, el){
   state.active=id;
   state.activeEquip=null;
   const nodes=document.querySelectorAll('.reagent');
-  for(let i=0;i<nodes.length;i++) nodes[i].classList.remove('selected');
+  for(let i=0;i<nodes.length;i++){
+    nodes[i].classList.remove('selected');
+    nodes[i].setAttribute('aria-pressed', nodes[i]===el ? 'true' : 'false');
+  }
   const eqs=document.querySelectorAll('.equip');
-  for(let i=0;i<eqs.length;i++) eqs[i].classList.remove('selected');
+  for(let i=0;i<eqs.length;i++){
+    eqs[i].classList.remove('selected');
+    eqs[i].setAttribute('aria-pressed','false');
+  }
   if(el) el.classList.add('selected');
   const r=REAGENT_BY_ID[id];
   if(r) toast('已选中「'+r.name+'」，点击烧杯加入');
@@ -2331,6 +2410,10 @@ function renderEquipList(){
     el.className='equip';
     el.draggable=true;
     el.dataset.eid=e.id;
+    el.tabIndex=0;
+    el.setAttribute('role','button');
+    el.setAttribute('aria-label',e.name+' '+e.spec+'，按回车选中');
+    el.setAttribute('aria-pressed','false');
     el.title=e.name+' · '+e.spec+' · '+e.desc;
     el.innerHTML =
       '<div class="equip-ic">'+(EQUIP_ICONS[e.id]||'')+'</div>'+
@@ -2344,6 +2427,12 @@ function renderEquipList(){
     });
     el.addEventListener('dragend', function(){ el.classList.remove('dragging'); });
     el.addEventListener('click', function(){ selectEquipment(e.id, el); });
+    el.addEventListener('keydown', function(ev){
+      if(ev.key==='Enter' || ev.key===' ' || ev.key==='Spacebar'){
+        ev.preventDefault();
+        selectEquipment(e.id, el);
+      }
+    });
     list.appendChild(el);
   });
 }
@@ -2352,9 +2441,15 @@ function selectEquipment(id, el){
   state.activeEquip = state.activeEquip===id ? null : id;
   state.active=null;
   const nodes=document.querySelectorAll('.reagent');
-  for(let i=0;i<nodes.length;i++) nodes[i].classList.remove('selected');
+  for(let i=0;i<nodes.length;i++){
+    nodes[i].classList.remove('selected');
+    nodes[i].setAttribute('aria-pressed','false');
+  }
   const eqs=document.querySelectorAll('.equip');
-  for(let i=0;i<eqs.length;i++) eqs[i].classList.remove('selected');
+  for(let i=0;i<eqs.length;i++){
+    eqs[i].classList.remove('selected');
+    eqs[i].setAttribute('aria-pressed', eqs[i]===el && !!state.activeEquip ? 'true' : 'false');
+  }
   if(el && state.activeEquip) el.classList.add('selected');
   const def=EQUIP_BY_ID[id];
   if(state.activeEquip && def) toast('已选中「'+def.name+'」，点击桌面放置');
@@ -3775,6 +3870,9 @@ function buildBeakers(){
     const card=document.createElement('div');
     card.className='beaker-card'+(i===0?' selected':'');
     card.dataset.idx=String(i);
+    card.tabIndex=0;
+    card.setAttribute('role','group');
+    card.setAttribute('aria-label','烧杯 '+b.name+'，按回车选中或加入当前试剂');
     card.innerHTML =
       '<div class="b-head"><span class="tag"><span class="b-grip">⠿</span>烧杯 <b>'+b.name+'</b></span><span class="b-temp" id="btemp-'+i+'">25.0 °C</span></div>'+
       '<canvas></canvas>'+
@@ -3812,22 +3910,14 @@ function buildBeakers(){
       if(card._dragged){ card._dragged=false; e.stopPropagation(); return; }
       if(e.target.closest('button')) return;
       e.stopPropagation();
-      if(state.pourFrom!==null){
-        if(i===state.pourFrom) clearPourMode();
-        else pourBeaker(state.pourFrom, i);
-        return;
-      }
-      if(state.activeEquip) return;
-      if(state.active){
-        addReagentTo(i, state.active);
-      } else {
-        selectBeaker(i);
-      }
+      activateBeaker(i);
     });
-    card.addEventListener('dblclick', function(e){
+    card.addEventListener('keydown', function(e){
       if(e.target.closest('button')) return;
-      e.stopPropagation();
-      emptyBeaker(b);
+      if(e.key==='Enter' || e.key===' ' || e.key==='Spacebar'){
+        e.preventDefault();
+        activateBeaker(i);
+      }
     });
     card.addEventListener('dragover', function(e){
       e.preventDefault();
@@ -3978,12 +4068,52 @@ function resetBeakerLayout(){
   updateLampHeating();
 }
 
-function selectBeaker(i){  state.selected=i;
-  state.selectedApp=null;
+function syncBeakerSelectionUI(){
   const cards=document.querySelectorAll('.beaker-card');
   for(let k=0;k<cards.length;k++){
-    cards[k].classList.toggle('selected', k===i);
+    const on=k===state.selected;
+    cards[k].classList.toggle('selected', on);
+    cards[k].setAttribute('aria-current', on ? 'true' : 'false');
   }
+  if(window.__stage3d && typeof window.__stage3d.select==='function'){
+    window.__stage3d.select('beaker', state.selected);
+  }
+}
+
+function syncDoseButtons(){
+  const btns=document.querySelectorAll('.dose-ctrl button');
+  for(let i=0;i<btns.length;i++){
+    btns[i].classList.toggle('on', Math.abs((parseFloat(btns[i].dataset.dose)||1)-state.doseScale)<0.01);
+  }
+}
+
+function clearShelfSelection(){
+  const reagents=document.querySelectorAll('.reagent');
+  for(let i=0;i<reagents.length;i++){
+    reagents[i].classList.remove('selected');
+    reagents[i].setAttribute('aria-pressed','false');
+  }
+  const eqs=document.querySelectorAll('.equip');
+  for(let i=0;i<eqs.length;i++){
+    eqs[i].classList.remove('selected');
+    eqs[i].setAttribute('aria-pressed','false');
+  }
+}
+
+function activateBeaker(i){
+  if(state.pourFrom!==null){
+    if(i===state.pourFrom) clearPourMode();
+    else pourBeaker(state.pourFrom, i);
+    return;
+  }
+  if(state.activeEquip) return;
+  if(state.active) addReagentTo(i, state.active);
+  else selectBeaker(i);
+}
+
+function selectBeaker(i){  state.selected=i;
+  state.selectedApp=null;
+  syncBeakerSelectionUI();
   renderApparatus();
   renderInfo();
 }
@@ -4005,6 +4135,7 @@ function updateCard(b){
     b.card.dataset.steam=b.steam?'true':'false';
     b.card.dataset.broken=b.broken?'true':'false';
     b.card.classList.toggle('danger', !b.broken && !!b.heating && b.vol<=6);
+    b.card.setAttribute('aria-label','烧杯 '+b.name+'，'+volText(b.vol)+'，按回车选中或加入当前试剂');
   }
 }
 function volText(v){
@@ -4158,12 +4289,11 @@ function resetAll(){
   state.pourFrom=null;
   state.gasFlowSeen=false;
   state.usedDropper=false;
-  const nodes=document.querySelectorAll('.reagent');
-  for(let i=0;i<nodes.length;i++) nodes[i].classList.remove('selected');
-  const eqs=document.querySelectorAll('.equip');
-  for(let i=0;i<eqs.length;i++) eqs[i].classList.remove('selected');
+  clearShelfSelection();
+  syncDoseButtons();
   const cards=document.querySelectorAll('.beaker-card');
   for(let i=0;i<cards.length;i++) cards[i].classList.toggle('selected', i===0);
+  syncBeakerSelectionUI();
   refreshPourClasses();
   resetApparatus();
   resetBeakerLayout();
@@ -4212,6 +4342,15 @@ function init(){
       if(!state.activeEquip) return;
       const p=deskPoint(e);
       addApparatus(state.activeEquip, p.x, p.y);
+    });
+    desk.tabIndex=0;
+    desk.setAttribute('aria-label','实验桌面，选中器材后按回车放置');
+    desk.addEventListener('keydown', function(e){
+      if(e.target!==desk) return;
+      if((e.key==='Enter' || e.key===' ' || e.key==='Spacebar') && state.activeEquip){
+        e.preventDefault();
+        addApparatus(state.activeEquip, 50, 50);
+      }
     });
   }
 
@@ -4274,10 +4413,10 @@ function init(){
     state.log=[];
     renderLog();
   });
-  $('helpBtn').addEventListener('click', function(){ $('help').classList.add('open'); });
-  $('helpClose').addEventListener('click', function(){ $('help').classList.remove('open'); });
+  $('helpBtn').addEventListener('click', openHelp);
+  $('helpClose').addEventListener('click', closeHelp);
   $('help').addEventListener('click', function(e){
-    if(e.target && e.target.id==='help') $('help').classList.remove('open');
+    if(e.target && e.target.id==='help') closeHelp();
   });
   const templateBtn=$('templateBtn');
   if(templateBtn) templateBtn.addEventListener('click', openTemplates);
@@ -4298,7 +4437,20 @@ function init(){
     if(e.target && e.target.id==='report') closeReport();
   });
   document.addEventListener('keydown', function(e){
-    if(e.key==='Escape'){ closeTemplates(); closeReport(); }
+    const open=document.querySelector('#help.open,#templates.on,#report.on');
+    if(e.key==='Escape'){
+      if(open){ e.preventDefault(); closeOpenDialog(); }
+      return;
+    }
+    if(e.key!=='Tab' || !open) return;
+    const items=dialogFocusables(open);
+    const card=open.querySelector('.help-card,.template-card')||open;
+    if(!items.length){ e.preventDefault(); if(card.focus) card.focus(); return; }
+    const first=items[0], last=items[items.length-1];
+    const active=document.activeElement;
+    if(!open.contains(active)){ e.preventDefault(); first.focus(); return; }
+    if(e.shiftKey && (active===first || active===card)){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && active===last){ e.preventDefault(); first.focus(); }
   });
 
   const modeBtn=$('modeBtn');

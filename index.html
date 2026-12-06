@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light" />
 <meta name="theme-color" content="#0b141b" />
 <title>虚拟化学实验室 · Virtual Chemistry Lab</title>
-<meta name="app-version" content="1.0.3">
+<meta name="app-version" content="1.0.4">
 <!-- PWA -->
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-32.png" sizes="32x32">
@@ -15,13 +15,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="prefetch" href="./sw.js">
 <!-- /PWA -->
-<link rel="stylesheet" href="./css/base.css?v=6">
-<link rel="stylesheet" href="./css/layout.css?v=6">
-<link rel="stylesheet" href="./css/shelf.css?v=6">
-<link rel="stylesheet" href="./css/bench.css?v=6">
-<link rel="stylesheet" href="./css/panels.css?v=6">
-<link rel="stylesheet" href="./css/responsive.css?v=6">
-<link rel="stylesheet" href="./css/theme.css?v=13">
+<link rel="stylesheet" href="./css/base.css?v=7">
+<link rel="stylesheet" href="./css/layout.css?v=7">
+<link rel="stylesheet" href="./css/shelf.css?v=7">
+<link rel="stylesheet" href="./css/bench.css?v=7">
+<link rel="stylesheet" href="./css/panels.css?v=7">
+<link rel="stylesheet" href="./css/responsive.css?v=7">
+<link rel="stylesheet" href="./css/theme.css?v=14">
 <link rel="preload" href="./js/stage3d.bundle.js?v=12" as="script">
 
 </head>
@@ -37,7 +37,7 @@
         </svg>
       </div>
       <div>
-        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.0.3</span></div>
+        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.0.4</span></div>
         <p>VIRTUAL CHEMISTRY LAB</p>
       </div>
     </div>
@@ -60,7 +60,7 @@
         <span class="en" id="shelfEn">REAGENTS</span>
       </div>
       <div class="shelf-tools" id="shelfTools">
-        <input id="shelfSearch" class="shelf-search" type="search" placeholder="搜索试剂 / 分子式" autocomplete="off" />
+        <input id="shelfSearch" class="shelf-search" type="search" placeholder="搜索试剂 / 分子式" aria-label="搜索试剂" autocomplete="off" />
         <div class="shelf-cats" id="shelfCats"></div>
       </div>
       <div class="reagent-list" id="reagentList"></div>
@@ -152,9 +152,9 @@
 <div id="toast"></div>
 <div id="blastFlash" aria-hidden="true"></div>
 
-<div id="help">
-  <div class="help-card">
-    <h3>怎么玩</h3>
+<div id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" aria-hidden="true">
+  <div class="help-card" tabindex="-1">
+    <h3 id="helpTitle">怎么玩</h3>
     <div class="sub">HOW TO USE</div>
     <ul>
       <li><b>加试剂：</b>从左侧试剂架拖一瓶到烧杯；也可以先点试剂、再点烧杯。试剂架支持搜索与分类。</li>
@@ -168,7 +168,7 @@
       <li><b>连续导气：</b>导管两端分别接烧杯和集气瓶后，烧杯里生成的气体会持续通过导管进入集气瓶，管壁出现流动光点。</li>
       <li><b>火柴点燃：</b>从器材栏拖出火柴并点击划燃，把它拖到导管自由出气口附近；若逸出的是 H₂、CH₄、CO 等可燃气体，出气口会出现火焰，移开火柴或气源耗尽后熄灭。</li>
       <li><b>胶头滴管：</b>左侧切到「器材」拖出胶头滴管，先在试剂架选一种液体，再点滴管，向当前选中的烧杯精确滴加 1 mL。</li>
-      <li><b>桌面：</b>烧杯和器材都能按住拖动；点击烧杯可选中，双击倒掉，空白处可放下当前选中的器材。</li>
+      <li><b>桌面：</b>烧杯和器材都能按住拖动；点击烧杯可选中，点底部「倒掉」清空，空白处可放下当前选中的器材。</li>
       <li><b>剂量：</b>实验台顶部可切换每次加入 10 / 20 / 30 mL 液体；指示剂固定 2 mL，固体每次 1 块。</li>
       <li><b>加热：</b>点击酒精灯点燃，拖到有溶液的烧杯下方即开始加热；烧杯下方「加热」也可。玻璃棒可搅拌，试管、圆底烧瓶、锥形瓶可从选中烧杯取样。</li>
       <li><b>炸裂：</b>空杯或液体蒸干后继续加热，烧杯会过热炸裂并散出玻璃碎片；点「更换烧杯」或「清洗」可换上干净烧杯。</li>
@@ -182,11 +182,11 @@
   </div>
 </div>
 
-<div id="templates" aria-hidden="true">
-  <div class="template-card">
+<div id="templates" role="dialog" aria-modal="true" aria-labelledby="templateTitle" aria-hidden="true">
+  <div class="template-card" tabindex="-1">
     <div class="template-head">
       <div>
-        <h3>实验模板</h3>
+        <h3 id="templateTitle">实验模板</h3>
         <div class="sub">QUICK START</div>
       </div>
       <button id="templateClose" class="btn ghost" type="button">关闭</button>
@@ -196,11 +196,11 @@
   </div>
 </div>
 
-<div id="report" aria-hidden="true">
-  <div class="template-card report-card">
+<div id="report" role="dialog" aria-modal="true" aria-labelledby="reportTitle" aria-hidden="true">
+  <div class="template-card report-card" tabindex="-1">
     <div class="template-head">
       <div>
-        <h3>实验报告</h3>
+        <h3 id="reportTitle">实验报告</h3>
         <div class="sub">LAB REPORT</div>
       </div>
       <button id="reportClose" class="btn ghost" type="button">关闭</button>
@@ -214,7 +214,7 @@
 </div>
 
 <script src="./js/nb-reagents.js?v=3"></script>
-<script src="./js/app.js?v=17"></script>
+<script src="./js/app.js?v=18"></script>
 <script src="./js/stage3d.bundle.js?v=12"></script>
 <!-- PWA-SW -->
 <script>
