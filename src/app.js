@@ -52,6 +52,7 @@ const SPECIES = {
 
   'H2O':     {f:'H₂O', raw:'H2O', q:0},
   'H2O2':    {f:'H₂O₂', raw:'H2O2', q:0},
+  'H2CO3':   {f:'H₂CO₃', raw:'H2CO3', q:0},
   'C2H5OH':  {f:'C₂H₅OH', raw:'C2H5OH', q:0},
   'CH3COOH': {f:'CH₃COOH', raw:'CH3COOH', q:0},
   'CH3CHO':  {f:'CH₃CHO', raw:'CH3CHO', q:0},
@@ -93,10 +94,10 @@ const SPECIES = {
   'S':       {f:'S', raw:'S', q:0}
 };
 
-/* NB 数据模块先加载；只补缺，不覆盖引擎里已有的物种（尤其 SO3 是 SO₃²⁻）。 */
-const __nbSpecies = window.__NB_SPECIES__ || {};
-for(const __k in __nbSpecies){
-  if(!Object.prototype.hasOwnProperty.call(SPECIES, __k)) SPECIES[__k] = __nbSpecies[__k];
+/* 扩展试剂目录先加载；只补缺，不覆盖引擎已有的物种（尤其 SO3 是 SO₃²⁻）。 */
+const __extraSpecies = window.__EXTRA_SPECIES__ || {};
+for(const __k in __extraSpecies){
+  if(!Object.prototype.hasOwnProperty.call(SPECIES, __k)) SPECIES[__k] = __extraSpecies[__k];
 }
 
 const ION_META = {};
@@ -205,16 +206,17 @@ const REAGENTS = [
   {id:'caco3',  name:'大理石',    formula:'CaCO₃',    cat:'固体', kind:'solid',  color:'#d9dde2', solid:'CaCO3', amt:0.012},
   {id:'cuo',    name:'氧化铜',    formula:'CuO',      cat:'固体', kind:'solid',  color:'#3a3a42', solid:'CuO', amt:0.010},
   {id:'fe2o3',  name:'氧化铁',    formula:'Fe₂O₃',    cat:'固体', kind:'solid',  color:'#a94a2a', solid:'Fe2O3', amt:0.010},
-  {id:'mno2',   name:'二氧化锰',  formula:'MnO₂',     cat:'固体', kind:'solid',  color:'#332f2c', solid:'MnO2', amt:0.006}
+  {id:'mno2',   name:'二氧化锰',  formula:'MnO₂',     cat:'固体', kind:'solid',  color:'#332f2c', solid:'MnO2', amt:0.006},
+  {id:'nacls',  name:'氯化钠固体',formula:'NaCl',      cat:'固体', kind:'solid',  color:'#f5f7fa', solid:'NaCl', amt:0.02}
 ];
 
-/* NB 的 240 项全部并入；同名保留原 id，保证反应模板引用不断。 */
-const __nbNames = new Set(REAGENTS.map(r=>r.name));
-const __nbExtra = (window.__NB_REAGENTS__ || []).filter(r=>!__nbNames.has(r.name));
-REAGENTS.push.apply(REAGENTS, __nbExtra);
-const NB_SOLID_COLOR = {};
-(window.__NB_REAGENTS__ || []).forEach(r=>{
-  if(r.solid && !NB_SOLID_COLOR[r.solid]) NB_SOLID_COLOR[r.solid]=r.color;
+/* 扩展目录全部并入；同名保留原 id，保证反应模板引用不断。 */
+const __extraNames = new Set(REAGENTS.map(r=>r.name));
+const __extraCatalog = (window.__EXTRA_REAGENTS__ || []).filter(r=>!__extraNames.has(r.name));
+REAGENTS.push.apply(REAGENTS, __extraCatalog);
+const EXTRA_SOLID_COLOR = {};
+(window.__EXTRA_REAGENTS__ || []).forEach(r=>{
+  if(r.solid && !EXTRA_SOLID_COLOR[r.solid]) EXTRA_SOLID_COLOR[r.solid]=r.color;
 });
 const REAGENT_SEARCH = Object.create(null);
 const REAGENT_STATS = {all:REAGENTS.length, liquid:0, solid:0, gas:0};
@@ -238,10 +240,10 @@ const TASKS = [
    test:()=>state.beakers.some(b=>(b.precip['Cu(OH)2']||0)>0.003)},
   {id:'agcl', no:'04', title:'生成白色沉淀', desc:'硝酸银遇 Cl⁻，生成白色 AgCl',
    test:()=>state.beakers.some(b=>(b.precip['AgCl']||0)>0.003)},
-  {id:'redox', no:'05', title:'氧化还原褪色', desc:'酸性高锰酸钾遇还原剂褪色',
-   test:()=>['kmno4_fe','cr2o7_fe','kmno4_etoh','cr2o7_etoh','cl2_i','i2_s2o3'].some(k=>state.history.has(k))},
-  {id:'organic', no:'06', title:'有机反应', desc:'酯化生成乙酸乙酯，或醛的银镜反应',
-   test:()=>state.beakers.some(b=>(b.aq['CH3COOC2H5']||0)>0.0004 || b.mirror)},
+  {id:'metal', no:'05', title:'金属置换', desc:'铁与硫酸铜或铜与硝酸银发生置换',
+   test:()=>state.beakers.some(b=>b.history.has('fe_cu') || b.history.has('cu_ag'))},
+  {id:'solution', no:'06', title:'溶液配制', desc:'让氯化钠固体完全溶解，得到澄清溶液',
+   test:()=>state.beakers.some(b=>b.history.has('nacl_dissolve') && b.vol>=30)},
   {id:'crystal', no:'07', title:'蒸发结晶', desc:'加热一杯溶液，蒸去水分并析出晶体',
    test:()=>state.beakers.some(b=>b.crystals>0.2)},
   {id:'gasflow', no:'08', title:'连续导气', desc:'用导管把烧杯气体持续导入集气瓶',
@@ -250,7 +252,7 @@ const TASKS = [
    test:()=>!!state.usedDropper}
 ];
 
-const TEMPLATE_CATS = ['全部','基本操作','气体制备','物质性质','酸碱盐','金属','有机探究'];
+const TEMPLATE_CATS = ['全部','基本操作','气体制备','物质性质','酸碱盐','金属'];
 
 function tplLast(kind){
   const list=state.apparatus;
@@ -308,6 +310,9 @@ const TEMPLATES = [
   {id:'crystal', no:5, cat:'基本操作', name:'蒸发结晶', en:'CRYSTAL', desc:'加热硫酸铜溶液，观察水分蒸发和蓝色晶体析出',
    setup:function(){ tplAdd(0,'cuso4'); tplAdd(0,'cuso4'); tplHeat(0); },
    tip:'烧杯已开始加热，观察晶体析出'},
+  {id:'solution_prep', no:6, cat:'基本操作', name:'配制氯化钠溶液', en:'NaCl SOLUTION', desc:'称取氯化钠固体加入水中，搅拌配制约 10% 的氯化钠溶液',
+   setup:function(){ tplAdd(0,'h2o'); tplAdd(0,'h2o'); tplAdd(0,'nacls'); tplAdd(0,'nacls'); tplApp('balance',54,42); tplApp('cylinder',64,42); tplApp('rod',44,46); },
+   tip:'观察固体逐渐溶解，溶液由浑浊变澄清'},
 
   {id:'o2_h2o2', no:6, cat:'气体制备', name:'过氧化氢制氧气', en:'O₂ · H₂O₂', desc:'过氧化氢在二氧化锰催化下分解，观察大量气泡',
    setup:function(){ tplAdd(0,'h2o2'); tplAdd(0,'mno2'); },
@@ -328,9 +333,9 @@ const TEMPLATES = [
   {id:'co2_lime', no:11, cat:'物质性质', name:'二氧化碳使石灰水变浑浊', en:'CO₂ + Ca(OH)₂', desc:'通入澄清石灰水，观察白色碳酸钙沉淀',
    setup:function(){ tplAdd(0,'caoh2'); tplAdd(0,'co2gas'); },
    tip:'观察石灰水由澄清变浑浊'},
-  {id:'co2_naoh', no:12, cat:'物质性质', name:'二氧化碳与氢氧化钠', en:'CO₂ + NaOH', desc:'酚酞碱液中通入 CO₂，观察气体被吸收、碱性减弱',
-   setup:function(){ tplAdd(0,'naoh'); tplAdd(0,'phenolphthalein'); tplAdd(0,'co2gas'); },
-   tip:'观察红色变浅、pH 下降，说明 CO₂ 被碱吸收'},
+  {id:'co2_naoh', no:12, cat:'物质性质', name:'二氧化碳与氢氧化钠', en:'CO₂ + NaOH', desc:'酚酞碱液中通入 CO₂，观察红色褪去、pH 下降',
+   setup:function(){ tplAdd(0,'naoh'); tplAdd(0,'phenolphthalein'); tplAdd(0,'co2gas'); tplAdd(0,'co2gas'); },
+   tip:'观察红色褪去、pH 下降，说明 CO₂ 被碱吸收'},
   {id:'cuo_hcl', no:13, cat:'物质性质', name:'氧化铜与稀盐酸', en:'CuO + HCl', desc:'黑色氧化铜溶解，溶液变成蓝色',
    setup:function(){ tplAdd(0,'hcl'); tplAdd(0,'cuo'); },
    tip:'观察黑色固体溶解和蓝色溶液'},
@@ -343,6 +348,9 @@ const TEMPLATES = [
   {id:'feoh3_hcl', no:16, cat:'物质性质', name:'氢氧化铁与稀盐酸', en:'Fe(OH)₃ + HCl', desc:'红褐色沉淀与盐酸反应，沉淀溶解',
    setup:function(){ tplAdd(0,'fecl3'); tplAdd(0,'naoh'); tplAdd(0,'hcl'); },
    tip:'观察红褐色沉淀逐渐溶解'},
+  {id:'co2_water', no:17, cat:'物质性质', name:'二氧化碳与水反应', en:'CO₂ + H₂O', desc:'向紫色石蕊溶液中通入 CO₂，观察溶液变红，说明生成了碳酸',
+   setup:function(){ tplAdd(0,'h2o'); tplAdd(0,'litmus'); tplAdd(0,'co2gas'); },
+   tip:'观察紫色石蕊溶液逐渐变红'},
 
   {id:'neutral', no:17, cat:'酸碱盐', name:'中和反应', en:'NEUTRALIZE', desc:'NaOH + 酚酞 + HCl，观察 pH 回到 7',
    setup:function(){ tplAdd(0,'naoh'); tplAdd(0,'phenolphthalein'); tplAdd(0,'hcl'); },
@@ -378,17 +386,26 @@ const TEMPLATES = [
   {id:'fe_hcl', no:27, cat:'金属', name:'铁与稀盐酸', en:'Fe + HCl', desc:'铁钉与稀盐酸反应，产生气泡，溶液变浅绿',
    setup:function(){ tplAdd(0,'hcl'); tplAdd(0,'fe'); },
    tip:'观察铁钉表面气泡和浅绿色溶液'},
-
-  {id:'kmno4_feso4', no:28, cat:'有机探究', name:'高锰酸钾与硫酸亚铁', en:'KMnO₄ + FeSO₄', desc:'酸性高锰酸钾氧化亚铁离子，紫红色褪去',
-   setup:function(){ tplAdd(0,'h2so4'); tplAdd(0,'feso4'); tplAdd(0,'kmno4'); },
-   tip:'观察紫红色逐渐褪去，溶液变黄'},
-  {id:'tollens', no:29, cat:'有机探究', name:'葡萄糖银镜反应', en:'TOLLENS', desc:'银氨溶液与葡萄糖水浴加热，试管内壁出现银镜',
-   setup:function(){ tplAdd(0,'tollens'); tplAdd(0,'glucose'); state.beakers[0].temp=45; tplHeat(0); },
-   tip:'烧杯已预热水浴，观察内壁银镜'},
-  {id:'ester', no:30, cat:'有机探究', name:'乙酸乙酯制备', en:'ESTER', desc:'乙酸、乙醇在浓硫酸催化下加热，生成有果香的酯',
-   setup:function(){ tplAdd(0,'ethanol'); tplAdd(0,'ch3cooh'); tplAdd(0,'h2so4'); state.beakers[0].temp=65; tplHeat(0); },
-   tip:'观察加热回流，闻到的果香来自乙酸乙酯'}
+  {id:'rust_condition', no:28, cat:'金属', name:'铁生锈条件', en:'Fe + O₂ + H₂O', desc:'铁钉同时接触水和氧气，表面逐渐生成红褐色铁锈',
+   setup:function(){ tplAdd(0,'h2o'); tplAdd(0,'fe'); tplAdd(0,'fe'); tplAdd(0,'o2gas'); tplAdd(0,'o2gas'); tplApp('thermometer',56,42); },
+   tip:'观察铁钉表面由银灰变为红褐色'}
 ];
+
+/* 教材来源仅用于说明实验内容参考的章节，不复制教材原文、插图或版式。 */
+const TEMPLATE_BOOK = {
+  measure:'九上·第一单元', dropper:'九上·第一单元', tubeheat:'九上·第一单元', pour:'九上·第一单元',
+  crystal:'九下·第十一单元', solution_prep:'九下·第九单元',
+  o2_h2o2:'九上·第二单元', co2:'九上·第六单元', h2:'九下·第八单元', o2_collect:'九上·第二单元', co2_collect:'九上·第六单元',
+  co2_lime:'九上·第六单元', co2_naoh:'九下·第十单元', co2_water:'九上·第六单元',
+  cuo_hcl:'九下·第十单元', rust_hcl:'九下·第十单元', cuoh2_hcl:'九下·第十单元', feoh3_hcl:'九下·第十单元',
+  neutral:'九下·第十单元', litmus:'九下·第十单元', phenol:'九下·第十单元',
+  na2co3_hcl:'九下·第十一单元', nahco3_hcl:'九下·第十一单元', agcl:'九下·第十一单元', baso4:'九下·第十一单元',
+  fe_cuso4:'九下·第八单元', cu_agno3:'九下·第八单元', mg_hcl:'九下·第八单元', fe_hcl:'九下·第八单元', rust_condition:'九下·第八单元'
+};
+TEMPLATES.forEach(function(t,i){
+  t.no=i+1;
+  t.book=TEMPLATE_BOOK[t.id]||'人教版九年级';
+});
 
 /* ============================================================
    器材层：桌面器材定义与线稿图标
@@ -539,6 +556,10 @@ const RX = [
    phen:'黄色变浅，生成浅绿色 Fe²⁺', redox:{ox:'Fe − 2e⁻ → Fe²⁺', red:'2Fe³⁺ + 2e⁻ → 2Fe²⁺', e:2}},
   {id:'cu_fe3', tag:'氧化还原', L:[['Cu',1,'s'],['Fe3+',2]], R:[['Cu2+',1],['Fe2+',2]],
    phen:'铜片溶解，黄色溶液变蓝绿色', redox:{ox:'Cu − 2e⁻ → Cu²⁺', red:'2Fe³⁺ + 2e⁻ → 2Fe²⁺', e:2}},
+  {id:'fe_rust', tag:'氧化', L:[['Fe',4,'s'],['O2',3,'g'],['H2O',2,'l']], R:[['Fe2O3',2,'p'],['H2O',2,'l']], cond:{water:true, slow:0.0025},
+   phen:'铁钉表面出现红褐色铁锈（Fe₂O₃·xH₂O）'},
+  {id:'nacl_dissolve', tag:'溶解', L:[['NaCl',1,'s']], R:[['Na+',1],['Cl-',1]], cond:{water:true},
+   phen:'氯化钠固体逐渐溶解，溶液变澄清'},
 
   {id:'agcl', tag:'沉淀', L:[['Ag+',1],['Cl-',1]], R:[['AgCl',1,'p']], phen:'出现白色沉淀，不溶于稀硝酸'},
   {id:'baso4', tag:'沉淀', L:[['Ba2+',1],['SO4',1]], R:[['BaSO4',1,'p']], phen:'出现白色沉淀，不溶于酸'},
@@ -591,6 +612,9 @@ const RX = [
   {id:'co2_oh', tag:'吸收', L:[['CO2',1],['OH-',2]], R:[['CO3',1],['H2O',1,'l']], phen:'CO₂ 被碱液吸收'},
   {id:'co2_g_oh', tag:'吸收', L:[['CO2',1,'g'],['OH-',2]], R:[['CO3',1],['H2O',1,'l']], phen:'CO₂ 被碱液吸收'},
   {id:'co2_co3', tag:'平衡', L:[['CO2',1],['CO3',1],['H2O',1,'l']], R:[['HCO3',2]], phen:'CO₂ 被碳酸钠溶液吸收，生成碳酸氢钠'},
+  {id:'co2_g_co3', tag:'平衡', L:[['CO2',1,'g'],['CO3',1],['H2O',1,'l']], R:[['HCO3',2]], phen:'过量 CO₂ 继续与碳酸根反应，生成碳酸氢根'},
+  {id:'co2_g_water', tag:'溶解', L:[['CO2',1,'g'],['H2O',1,'l']], R:[['H2CO3',1]], cond:{water:true, noCa:true, noCarbonate:true, slow:0.0003, aqMax:{H2CO3:0.0003}},
+   phen:'CO₂ 溶于水生成碳酸，紫色石蕊变红'},
   {id:'so2_oh', tag:'吸收', L:[['SO2',1],['OH-',2]], R:[['SO3',1],['H2O',1,'l']], phen:'SO₂ 被碱液吸收'},
   {id:'nh3_gas', tag:'气体', L:[['NH3',1]], R:[['NH3',1,'g']], cond:{temp:65}, once:true, phen:'加热使氨气逸出，有刺激性气味'}
 ];
@@ -773,7 +797,7 @@ function pHof(b){
   const Cac=((b.aq['CH3COOH']||0)+(b.aq['CH3COO-']||0))/V;
   const Cph=((b.aq['C6H5OH']||0)+(b.aq['C6H5O-']||0))/V;
   const Cn=((b.aq['NH3']||0)+(b.aq['NH4+']||0))/V;
-  const Cc=((b.aq['CO3']||0)+(b.aq['HCO3']||0)+(b.aq['CO2']||0))/V;
+  const Cc=((b.aq['CO3']||0)+(b.aq['HCO3']||0)+(b.aq['CO2']||0)+(b.aq['H2CO3']||0))/V;
   const q=Q/V;
   function f(h){
     const ah=KaAc/(KaAc+h);
@@ -804,7 +828,12 @@ function condOK(b,t){
   if(c.ohM && (b.aq['OH-']||0)/V < c.ohM) return false;
   if(c.noAcid && (b.aq['H+']||0)/V > 1e-4) return false;
   if(c.water && !b.water) return false;
+  if(c.noCa && (b.aq['Ca2+']||0)>EPS) return false;
+  if(c.noCarbonate && ((b.precip['CaCO3']||0)>EPS || (b.aq['CO3']||0)>EPS)) return false;
   if(c.ethanol && (b.aq['C2H5OH']||0)<=EPS) return false;
+  if(c.aqMax){
+    for(const id in c.aqMax) if((b.aq[id]||0)>=c.aqMax[id]) return false;
+  }
   if(t.cat){
     for(const [id,ph] of t.cat) if(phaseGet(b,id,ph)<=EPS) return false;
   }
@@ -1061,7 +1090,7 @@ function drawSolids(ctx, b, now){
         ctx.beginPath(); ctx.arc(cx+dx, by+dy, rr, 0, Math.PI*2); ctx.fill();
       }
     } else {
-      const base=NB_SOLID_COLOR[key]||'#c9c2a8';
+      const base=EXTRA_SOLID_COLOR[key]||'#c9c2a8';
       for(let i=0;i<6;i++){
         const ang=i*2.3+pos.rot;
         const dx=Math.cos(ang)*(3+i%3*3.2), dy=Math.sin(ang)*1.5;
@@ -1399,7 +1428,7 @@ function drawBeaker(b, now){  const ctx=b.ctx;
     let pTot=0;
     for(const k in b.precip){ if(k!=='Ag') pTot+=b.precip[k]; }
     if(pTot>1e-6){
-      const hgt=Math.min(30, Math.max(6,(IB-surf)*0.74), 5+pTot*1350);
+      const hgt=Math.min(30, Math.max(6,(IB-surf)*0.74), 5+pTot*1800);
       const pc=avgPrecipColor(b.precip);
       const pg=ctx.createLinearGradient(0,IB-hgt,0,IB+4);
       pg.addColorStop(0, rgba(lightC(pc,22), .93));
@@ -2153,7 +2182,7 @@ function renderTemplateGrid(){
   const list=TEMPLATES.filter(function(t){
     if(state.templateCat!=='全部' && t.cat!==state.templateCat) return false;
     if(!q) return true;
-    return (t.name+' '+t.en+' '+t.desc+' '+t.cat+' '+(t.tip||'')).toLowerCase().indexOf(q)>=0;
+    return (t.name+' '+t.en+' '+t.desc+' '+t.cat+' '+(t.book||'')+' '+(t.tip||'')).toLowerCase().indexOf(q)>=0;
   });
   grid.innerHTML='';
   list.forEach(function(t){
@@ -2163,6 +2192,7 @@ function renderTemplateGrid(){
     el.innerHTML='<span class="template-no">'+(t.no<10?'0':'')+t.no+' · '+t.cat+'</span>'+
       '<span class="template-en">'+t.en+'</span>'+
       '<strong>'+t.name+'</strong><span class="template-desc">'+t.desc+'</span>'+
+      '<span class="template-book">'+t.book+'</span>'+
       '<span class="template-go">载入实验 →</span>';
     el.setAttribute('aria-label','载入实验：'+t.name);
     el.addEventListener('click', function(){ applyTemplate(t.id); });
@@ -2275,7 +2305,7 @@ function applyTemplate(id){
   renderInfo();
   renderTasks();
   updateDeskStatus();
-  log(null,'实验模板：'+t.name+' · '+t.desc,'','task');
+  log(null,'实验模板：'+t.name+' · '+t.book+' · '+t.desc,'','task');
   toast('模板已就绪 · '+(t.tip||'观察实验现象'));
 }
 
@@ -4918,7 +4948,7 @@ window.__lab={
     return a;
   },
   appDefs:EQUIP_BY_ID,
-  templates:function(){ return TEMPLATES.map(function(t){ return {id:t.id,no:t.no,cat:t.cat,name:t.name}; }); },
+  templates:function(){ return TEMPLATES.map(function(t){ return {id:t.id,no:t.no,cat:t.cat,name:t.name,book:t.book,desc:t.desc}; }); },
   applyTemplate:function(id){ applyTemplate(id); },
   sync:function(){ layoutBeakers(); renderApparatus(); renderTubeLayer(); },
   desk:function(){ updateLampHeating(); }
@@ -4927,3 +4957,5 @@ window.__lab={
 init();
 
 })();
+
+

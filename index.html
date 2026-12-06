@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light" />
 <meta name="theme-color" content="#0b141b" />
 <title>虚拟化学实验室 · Virtual Chemistry Lab</title>
-<meta name="app-version" content="1.1.0">
+<meta name="app-version" content="1.1.1">
 <!-- PWA -->
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-32.png" sizes="32x32">
@@ -21,8 +21,8 @@
 <link rel="stylesheet" href="./css/bench.css?v=7">
 <link rel="stylesheet" href="./css/panels.css?v=7">
 <link rel="stylesheet" href="./css/responsive.css?v=8">
-<link rel="stylesheet" href="./css/theme.css?v=19">
-<link rel="preload" href="./js/stage3d.bundle.js?v=13" as="script">
+<link rel="stylesheet" href="./css/theme.css?v=20">
+<link rel="preload" href="./js/stage3d.bundle.js?v=14" as="script">
 
 </head>
 <body>
@@ -37,11 +37,11 @@
         </svg>
       </div>
       <div>
-        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.1.0</span></div>
+        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.1.1</span></div>
         <p>VIRTUAL CHEMISTRY LAB</p>
       </div>
     </div>
-    <div class="head-note"><span class="dot"></span>30 个实验预设 · 66 个反应 · 24 件器材 · 方程式自动配平</div>
+    <div class="head-note"><span class="dot"></span>30 个实验预设 · 72 个反应 · 24 件器材 · 方程式自动配平</div>
     <div class="head-actions">
       <button id="reportBtn" class="btn ghost" type="button">实验报告</button>
       <button id="templateBtn" class="btn ghost" type="button">实验预设 30</button>
@@ -162,7 +162,7 @@
       <li><b>加试剂：</b>从左侧试剂架拖一瓶到烧杯；也可以先点试剂、再点烧杯。试剂架支持搜索与分类。</li>
       <li><b>器材：</b>左侧切到「器材」，可按反应、加热、收集、支撑、辅助筛选，也能搜索名称或规格；拖酒精灯、铁架台、试管、集气瓶、水槽、量筒、温度计等到桌面。点击器材互动，按住可挪位置。</li>
       <li><b>专用器材：</b>分液漏斗、三颈烧瓶和长颈漏斗已加入器材库；分液漏斗/三颈烧瓶可取样，长颈漏斗先在试剂架选液体再取液，点第二次放入选中烧杯。</li>
-      <li><b>实验预设：</b>右上角「实验预设 30」提供 30 个初中教材重点实验，按基本操作、气体制备、物质性质、酸碱盐、金属、有机探究分类，支持搜索；载入会清空当前桌面。</li>
+      <li><b>实验预设：</b>右上角「实验预设 30」提供 30 个人教版九年级教材重点实验，按基本操作、气体制备、物质性质、酸碱盐、金属分类，卡片标注教材章节，支持搜索；载入会清空当前桌面。</li>
       <li><b>实验报告：</b>右上角「实验报告」汇总已完成任务、已发生的配平方程式、三只烧杯数据和最近操作记录，可导出 Markdown。</li>
       <li><b>自动组装：</b>把酒精灯拖到三脚架下方、石棉网拖到三脚架上、蒸发皿/坩埚拖到石棉网上、集气瓶拖进水槽、试管拖到试管架或铁架台上，松手会自动吸附成组。拖动组装底座可整体移动，拖开某个部件则拆下。</li>
       <li><b>双端导管：</b>在 3D 桌面直接拖动导管两端的发光圆环，靠近烧杯口、集气瓶口、水槽上沿或试管口时会自动吸附；两端可连接任意两种器材，拖动烧杯或器材时 3D 管路会跟随。</li>
@@ -194,7 +194,8 @@
       </div>
       <button id="templateClose" class="btn ghost" type="button">关闭</button>
     </div>
-    <p class="template-intro">30 个初中化学教材重点实验，一键铺好试剂和器材；载入模板会清空当前实验台。</p>
+    <p class="template-intro">30 个人教版九年级教材重点实验，一键铺好试剂和器材；卡片标注对应章节，载入模板会清空当前实验台。</p>
+    <p class="template-source-note">内容为独立编写的实验说明，不复制教材原文、插图或版式；与人民教育出版社无隶属或授权关系。</p>
     <div class="template-tools">
       <label class="template-search-wrap">
         <span class="sr-only">搜索实验</span>
@@ -225,9 +226,9 @@
   </div>
 </div>
 
-<script src="./js/nb-reagents.js?v=3"></script>
-<script src="./js/app.js?v=24"></script>
-<script src="./js/stage3d.bundle.js?v=13"></script>
+<script src="./js/reagent-catalog.js?v=1"></script>
+<script src="./js/app.js?v=25"></script>
+<script src="./js/stage3d.bundle.js?v=14"></script>
 <!-- PWA-SW -->
 <script>
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
@@ -239,6 +240,9 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 <!-- /PWA-SW -->
 </body>
 </html>
+
+
+
 
 
 

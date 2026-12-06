@@ -442,7 +442,7 @@ function initStage() {
   grid.position.y = TOP_Y + 0.002;
   bench.add(grid);
 
-  // glowing work-zone ring, like the NB bench
+  // glowing work-zone ring around the bench
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x1aa7ff, transparent: true, opacity: 0.72, toneMapped: false, depthWrite: false });
   const workRing = new THREE.Mesh(new THREE.TorusGeometry(3.0, 0.036, 10, 140), ringMat);
   workRing.rotation.x = -Math.PI / 2;
@@ -1052,7 +1052,7 @@ function initStage() {
     breakLight.visible = false;
     g.add(breakLight);
 
-    // A generic sediment layer keeps every new NB solid visible even when it
+    // A generic sediment layer keeps every added solid visible even when it
     // has no bespoke model. Ten tiny lumps are enough for a teaching beaker.
     const sediment = new THREE.Group();
     sediment.position.y = 0.125;
@@ -1068,6 +1068,17 @@ function initStage() {
       solidBits.push(bit);
     }
 
+    // A thin colored layer makes precipitates readable in the 3D beaker.
+    // It is deliberately low and translucent so it does not hide the liquid.
+    const precipLayer = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.82, r * 0.74, 0.12, 40),
+      new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.74, metalness: 0.02, transparent: true, opacity: 0.9 })
+    );
+    precipLayer.position.y = 0.135;
+    precipLayer.visible = false;
+    precipLayer.renderOrder = 9;
+    g.add(precipLayer);
+
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.85, 18), hitMat);
     hit.position.y = 0.95;
     hit.userData = { type: 'beaker', index: i };
@@ -1079,7 +1090,7 @@ function initStage() {
     g.scale.setScalar([1.32, 1.12, 0.98][i] || 1.16);
     g.userData = { type: 'beaker', index: i };
     beakerGroup.add(g);
-    beakerModels.push({ group: g, liquid, surface, bubbles, steam, mirror, mirrorRim, mirrorBottom, sediment, solidBits, label, hit, glassParts, shards, breakFlash, breakLight, broken: false, breakAtT: 0, bump: 0, bumpCd: 0, renderY: TOP_Y });
+    beakerModels.push({ group: g, liquid, surface, bubbles, steam, mirror, mirrorRim, mirrorBottom, sediment, solidBits, precipLayer, label, hit, glassParts, shards, breakFlash, breakLight, broken: false, breakAtT: 0, bump: 0, bumpCd: 0, renderY: TOP_Y });
   }
   state.beakers.forEach((_, i) => buildBeaker(i));
 
@@ -1769,19 +1780,41 @@ function initStage() {
     if (m.solidSig !== solidSig) {
       m.solidSig = solidSig;
       const palette = { Fe: 0x9aa3ad, Zn: 0xaeb8c2, Mg: 0xd6dfe6, Cu: 0xb96a3f, Na: 0xd8dde3, CaCO3: 0xd9dde2, CuO: 0x3a3a42, MnO2: 0x332f2c };
-      const nbre = window.__NB_REAGENTS__ || [];
+      const extraCatalog = window.__EXTRA_REAGENTS__ || [];
       const visibleBits = Math.min(10, solidKeys.length * 3);
       m.solidBits.forEach((bit, k) => {
         bit.visible = k < visibleBits;
         if (!bit.visible) return;
         const key = solidKeys[k % solidKeys.length];
-        const rec = nbre.find(r => r.solid === key);
+        const rec = extraCatalog.find(r => r.solid === key);
         bit.material.color.setHex(palette[key] || (rec && rec.color ? new THREE.Color(rec.color).getHex() : 0xd6c69a));
         const ang = k * 2.399;
         const rr = 0.10 + ((k * 7) % 5) * 0.035;
         bit.position.set(Math.cos(ang) * rr, 0.02 + ((k * 3) % 4) * 0.012, Math.sin(ang) * rr);
         bit.scale.setScalar(0.78 + ((k * 5) % 4) * 0.14);
       });
+    }
+
+    if (m.precipLayer) {
+      const precipKeys = Object.keys(b.precip || {}).filter(k => k !== 'Ag' && b.precip[k] > 1e-4);
+      let pTot = 0;
+      let pKey = '';
+      precipKeys.forEach(k => {
+        if (b.precip[k] > pTot) { pTot = b.precip[k]; pKey = k; }
+      });
+      m.precipLayer.visible = pTot > 1e-4;
+      if (m.precipLayer.visible) {
+        const precipPalette = {
+          CaCO3: 0xf2f4f5, AgCl: 0xf7f7f7, BaSO4: 0xf4f4f4,
+          'Cu(OH)2': 0x2f8fd0, 'Fe(OH)3': 0x9a4a2f, Fe2O3: 0x9a4a2f,
+          Cu: 0xb96a3f, CuCO3: 0x55a68e, BaCO3: 0xf4f4f4,
+          MgOH2: 0xffffff, Ag2O: 0x6b5546
+        };
+        m.precipLayer.material.color.setHex(precipPalette[pKey] || 0xf0f2f3);
+        const ph = Math.min(0.26, 0.025 + pTot * 5.5);
+        m.precipLayer.scale.y = ph / 0.12;
+        m.precipLayer.position.y = 0.075 + ph / 2;
+      }
     }
 
     m.label.el.innerHTML = '烧杯 <b>' + b.name + '</b> · ' + Math.round(b.vol) + ' mL' + (b.temp > 30 ? ' · <b>' + Math.round(b.temp) + '°C</b>' : '') + (b.supportUid ? ' · <b>铁架台</b>' : '') + (b.mirror ? ' · <b>银镜</b>' : '');
@@ -2496,3 +2529,4 @@ function initStage() {
     }
   };
 }
+
