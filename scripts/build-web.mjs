@@ -20,7 +20,7 @@ async function minifyJs(entry, outfile, label) {
 }
 
 await minifyJs("src/app.js", "web/js/app.js", "app.js");
-await minifyJs("src/nb-reagents.js", "web/js/nb-reagents.js", "nb-reagents.js");
+await minifyJs("src/reagent-catalog.js", "web/js/reagent-catalog.js", "reagent-catalog.js");
 
 await build({
   entryPoints: cssFiles.map(f => `src/css/${f}`),

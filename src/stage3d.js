@@ -10,11 +10,101 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
    化学状态仍由现有实验引擎驱动。
    ============================================================ */
 const host = document.getElementById('stage3d');
-if (host) initStage();
 
-function initStage() {
+/* Pick the best backend this device can actually sustain. WebGL2 is preferred;
+   WebGL1 is kept as a conservative fallback, and the existing 2D bench remains
+   available when a GPU context cannot be created at all. */
+function detectStageProfile() {
+  const media = q => !!(window.matchMedia && window.matchMedia(q).matches);
+  const coarse = media('(pointer: coarse)');
+  const reduced = media('(prefers-reduced-motion: reduce)');
+  const dpr = window.devicePixelRatio || 1;
+  const cores = navigator.hardwareConcurrency || 4;
+  const memory = navigator.deviceMemory || 4;
+  const mobile = coarse || window.innerWidth < 760;
+  let backend = '2d';
+  let gl2 = false;
+  try {
+    const probe = document.createElement('canvas');
+    const ctx2 = probe.getContext('webgl2', { antialias: false, alpha: true, powerPreference: 'high-performance' });
+    if (ctx2) {
+      gl2 = true;
+      backend = 'webgl2';
+      const lose = ctx2.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+    } else {
+      const ctx1 = probe.getContext('webgl') || probe.getContext('experimental-webgl');
+      if (ctx1) {
+        backend = 'webgl1';
+        const lose = ctx1.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+      }
+    }
+  } catch (err) {
+    backend = '2d';
+  }
+  let tier = 'compat';
+  if (backend === 'webgl2') {
+    tier = (!reduced && !mobile && cores >= 8 && memory >= 8 && dpr >= 1.5) ? 'ultra' : 'balanced';
+  } else if (backend === 'webgl1') {
+    tier = 'compat';
+  }
+  // QA escape hatch: ?render=2d|compat|balanced|ultra forces a backend/tier.
+  const forced = new URLSearchParams(window.location.search).get('render');
+  if (forced === '2d') {
+    backend = '2d';
+    tier = 'compat';
+  } else if (backend !== '2d' && ['compat', 'balanced', 'ultra'].includes(forced)) {
+    backend = 'webgl2';
+    tier = forced;
+  }
+  const quality = tier === 'ultra'
+    ? { antialias: true, pixelRatio: 2, shadows: true, shadowMap: 2048, bubbles: 28, steam: 44, solidBits: 18, gasMotes: 34, environment: true, segments: 64 }
+    : tier === 'balanced'
+      ? { antialias: true, pixelRatio: 1.65, shadows: true, shadowMap: 1024, bubbles: 18, steam: 30, solidBits: 12, gasMotes: 22, environment: true, segments: 48 }
+      : { antialias: false, pixelRatio: 1, shadows: false, shadowMap: 512, bubbles: 10, steam: 18, solidBits: 8, gasMotes: 12, environment: false, segments: 32 };
+  return { backend, tier, quality, mobile, reduced, dpr, cores, memory };
+}
+
+function mountStageBadge(profile) {
+  const desk = document.getElementById('desk') || host;
+  if (!desk) return;
+  const old = document.getElementById('stage3dEngineBadge');
+  if (old) old.remove();
+  const badge = document.createElement('div');
+  badge.id = 'stage3dEngineBadge';
+  badge.className = 'stage3d-engine-badge';
+  const names = { ultra: '高画质', balanced: '均衡', compat: '兼容' };
+  const backends = { webgl2: 'WebGL2', webgl1: 'WebGL1', '2d': 'Canvas 2D' };
+  badge.dataset.backend = profile.backend;
+  badge.title = '根据显卡能力、屏幕像素比和设备性能自动选择；可在控制台查看 __stage3dEngineProfile';
+  badge.innerHTML = '<i></i><span>' + (profile.backend === '2d' ? '2D · Canvas 兼容' : '3D · ' + backends[profile.backend] + ' · ' + names[profile.tier]) + '</span>';
+  (profile.backend === '2d' ? desk : host).appendChild(badge);
+  window.__stage3dEngineProfile = profile;
+}
+
+const stageProfile = detectStageProfile();
+if (host) {
+  if (stageProfile.backend === '2d') {
+    document.body.classList.add('stage3d-fallback');
+    mountStageBadge(stageProfile);
+  } else {
+    try {
+      initStage(stageProfile);
+      mountStageBadge(stageProfile);
+    } catch (err) {
+      console.warn('3D stage unavailable, keeping the 2D bench:', err);
+      host.querySelectorAll('canvas, .stage3d-labels').forEach(el => el.remove());
+      document.body.classList.add('stage3d-fallback');
+      mountStageBadge({ ...stageProfile, backend: '2d', tier: 'compat' });
+    }
+  }
+}
+
+function initStage(profile) {
   const lab = window.__lab;
   if (!lab) return;
+  const Q = profile.quality;
   const CLEAN_BENCH = true;
   const state = lab.state;
 
@@ -28,13 +118,18 @@ function initStage() {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   /* ---------- renderer ---------- */
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const renderer = new THREE.WebGLRenderer({
+    antialias: Q.antialias,
+    alpha: true,
+    preserveDrawingBuffer: true,
+    powerPreference: profile.backend === 'webgl2' ? 'high-performance' : 'default'
+  });
+  renderer.setPixelRatio(Math.min(Q.pixelRatio, window.devicePixelRatio || 1));
+  renderer.shadowMap.enabled = Q.shadows;
+  renderer.shadowMap.type = Q.shadows ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.9;
+  renderer.toneMappingExposure = 0.92;
   renderer.domElement.style.touchAction = 'none';
   renderer.domElement.style.position = 'absolute';
   renderer.domElement.style.inset = '0';
@@ -79,15 +174,17 @@ function initStage() {
   controls.zoomSpeed = 0.7;
 
   /* ---------- environment / lights ---------- */
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  if (Q.environment) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  }
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8da4b4, 1.15));
 
   const key = new THREE.DirectionalLight(0xfff7ee, 2.15);
   key.position.set(-5.5, 9.5, 6.5);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.castShadow = Q.shadows;
+  key.shadow.mapSize.set(Q.shadowMap, Q.shadowMap);
   key.shadow.camera.left = -10;
   key.shadow.camera.right = 10;
   key.shadow.camera.top = 9;
@@ -177,6 +274,103 @@ function initStage() {
     transmission: 0.25, transparent: true, opacity: 0.62,
     envMapIntensity: 1.1, depthWrite: false
   });
+
+  const GAS_TINTS = {
+    CO2: 0x4f93bf, O2: 0x5a9fc9, H2: 0x4f91b2, N2: 0x6197bb,
+    CL2: 0x9fa437, HCL: 0x8da8b7, NH3: 0x69a895, SO2: 0xa39c65,
+    H2S: 0x8d9b67, NO2: 0xa96843, CO: 0x819ba9, CH4: 0x86a9a3
+  };
+  function gasTint(id) {
+    return GAS_TINTS[String(id || '').toUpperCase()] || 0xcfe6f7;
+  }
+
+  // A translucent, depth-tinted liquid body. The shader keeps the liquid
+  // readable through glass while adding a colder deep layer and a soft
+  // Fresnel rim, which reads much closer to a real aqueous solution.
+  function makeLiquidMaterial() {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: {
+        uColor: { value: new THREE.Color(0x2fc3dd) },
+        uDeep: { value: new THREE.Color(0x0a4b5c) },
+        uOpacity: { value: 0.72 },
+        uTime: { value: 0 }
+      },
+      vertexShader: [
+        'varying vec2 vUv; varying vec3 vWorld; varying vec3 vNormalW;',
+        'void main(){',
+        '  vUv = uv;',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorld = wp.xyz;',
+        '  vNormalW = normalize(mat3(modelMatrix) * normal);',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColor; uniform vec3 uDeep; uniform float uOpacity; uniform float uTime;',
+        'varying vec2 vUv; varying vec3 vWorld; varying vec3 vNormalW;',
+        'void main(){',
+        '  float depth = clamp(1.0 - vUv.y, 0.0, 1.0);',
+        '  vec3 col = mix(uColor, uDeep, depth * 0.78);',
+        '  vec3 V = normalize(cameraPosition - vWorld);',
+        '  float fres = pow(1.0 - max(dot(normalize(vNormalW), V), 0.0), 2.0);',
+        '  col = mix(col, vec3(0.82, 0.96, 1.0), fres * 0.26);',
+        '  float band = 0.5 + 0.5 * sin(vUv.y * 30.0 - uTime * 1.15 + vUv.x * 6.283);',
+        '  col += vec3(0.018, 0.045, 0.052) * band;',
+        '  float alpha = uOpacity * (0.72 + fres * 0.24 + band * 0.035);',
+        '  gl_FragColor = vec4(col, alpha);',
+        '}'
+      ].join('\n')
+    });
+  }
+
+  // Rippled top surface. The disc is deliberately separate from the liquid
+  // body so the meniscus and the highlight can be animated independently.
+  function makeSurfaceMaterial() {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: {
+        uColor: { value: new THREE.Color(0xd8fbff) },
+        uOpacity: { value: 0.9 },
+        uTime: { value: 0 },
+        uPhase: { value: Math.random() * 6.28 }
+      },
+      vertexShader: [
+        'varying vec2 vUv; varying vec3 vWorld;',
+        'void main(){',
+        '  vUv = uv;',
+        '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+        '  vWorld = wp.xyz;',
+        '  gl_Position = projectionMatrix * viewMatrix * wp;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColor; uniform float uOpacity; uniform float uTime; uniform float uPhase;',
+        'varying vec2 vUv; varying vec3 vWorld;',
+        'void main(){',
+        '  float r = length(vUv - 0.5) * 2.0;',
+        '  float edge = 1.0 - smoothstep(0.72, 1.0, r);',
+        '  float ripple = 0.5 + 0.5 * sin(r * 26.0 - uTime * 2.2 + uPhase);',
+        '  float sheen = pow(1.0 - r, 1.7);',
+        '  vec3 col = mix(uColor, vec3(1.0), 0.32 + ripple * 0.16 + sheen * 0.18);',
+        '  float alpha = uOpacity * edge * (0.70 + ripple * 0.12 + sheen * 0.14);',
+        '  gl_FragColor = vec4(col, alpha);',
+        '}'
+      ].join('\n')
+    });
+  }
+
+  // Volumetric-looking gas cloud for the headspace of a beaker or gas jar.
+  function makeGasMaterial() {
+    return new THREE.MeshBasicMaterial({
+      color: 0xa9d3ef,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.NormalBlending
+    });
+  }
 
   /* ---------- helpers ---------- */
   function lathe(points, seg = 64) {
@@ -941,38 +1135,77 @@ function initStage() {
       glassParts.push(line);
     });
 
-    const liquidGeo = new THREE.CylinderGeometry(r * 0.885, r * 0.84, 1.08, 48);
-    const liquid = new THREE.Mesh(liquidGeo, new THREE.MeshPhysicalMaterial({
-      color: 0x2fc3dd, emissive: 0x0b5261, emissiveIntensity: 0.22,
-      roughness: 0.04, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.06,
-      transparent: true, opacity: 0.6, envMapIntensity: 1.3, depthWrite: false
-    }));
+    const seg = Q.segments;
+    const liquidGeo = new THREE.CylinderGeometry(r * 0.885, r * 0.84, 1.08, seg, 1, false);
+    const liquid = new THREE.Mesh(liquidGeo, makeLiquidMaterial());
     liquid.position.y = 0.12;
     liquid.scale.y = 0.001;
     liquid.renderOrder = 8;
     g.add(liquid);
 
-    const surface = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.89, r * 0.89, 0.012, 48), new THREE.MeshPhysicalMaterial({
-      color: 0xd8fbff, roughness: 0.02, metalness: 0, transparent: true, opacity: 0.9,
-      envMapIntensity: 1.4, depthWrite: false
-    }));
+    const surface = new THREE.Mesh(new THREE.CircleGeometry(1, seg), makeSurfaceMaterial());
+    surface.rotation.x = -Math.PI / 2;
+    surface.scale.set(r * 0.9, r * 0.9, 1);
     surface.position.y = 0.12;
     surface.visible = false;
     surface.renderOrder = 9;
     g.add(surface);
 
+    const meniscus = new THREE.Mesh(
+      new THREE.TorusGeometry(r * 0.895, 0.008, 8, seg),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xd8fbff, roughness: 0.04, metalness: 0,
+        transparent: true, opacity: 0.72, depthWrite: false,
+        envMapIntensity: 1.25
+      })
+    );
+    meniscus.rotation.x = Math.PI / 2;
+    meniscus.position.y = 0.12;
+    meniscus.visible = false;
+    meniscus.renderOrder = 10;
+    g.add(meniscus);
+
+    const gasHaze = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.84, r * 0.84, 1, seg, 1, true),
+      makeGasMaterial()
+    );
+    gasHaze.position.y = 0.66;
+    gasHaze.visible = false;
+    gasHaze.renderOrder = 7;
+    g.add(gasHaze);
+
+    const gasMotesGeo = new THREE.BufferGeometry();
+    const gasMoteSeeds = [];
+    const gasMoteN = Q.gasMotes;
+    const gasMotePos = new Float32Array(gasMoteN * 3);
+    for (let k = 0; k < gasMoteN; k++) {
+      const seed = { x: (Math.random() - 0.5) * 0.84, y: 0.16 + Math.random() * 0.8, z: (Math.random() - 0.5) * 0.54, ph: Math.random() * 6.28, sp: 0.12 + Math.random() * 0.25 };
+      gasMoteSeeds.push(seed);
+      gasMotePos[k * 3] = seed.x;
+      gasMotePos[k * 3 + 1] = seed.y;
+      gasMotePos[k * 3 + 2] = seed.z;
+    }
+    gasMotesGeo.setAttribute('position', new THREE.BufferAttribute(gasMotePos, 3));
+    const gasMotes = new THREE.Points(gasMotesGeo, new THREE.PointsMaterial({
+      size: 0.10, map: steamTex, transparent: true, opacity: 0.34,
+      depthWrite: false, color: 0xcfe6f7, blending: THREE.NormalBlending
+    }));
+    gasMotes.visible = false;
+    gasMotes.renderOrder = 8;
+    g.add(gasMotes);
+
     const bubbles = [];
     const bubbleMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transparent: true, opacity: 0.58, depthWrite: false });
-    for (let k = 0; k < 18; k++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.022 + Math.random() * 0.025, 10, 8), bubbleMat);
+    for (let k = 0; k < Q.bubbles; k++) {
+      const s = new THREE.Mesh(new THREE.SphereGeometry(0.018 + Math.random() * 0.028, 10, 8), bubbleMat);
       s.visible = false;
       s.renderOrder = 10;
       g.add(s);
-      bubbles.push({ m: s, ph: Math.random() * 6.28, sp: 0.22 + Math.random() * 0.3 });
+      bubbles.push({ m: s, ph: Math.random() * 6.28, sp: 0.18 + Math.random() * 0.34 });
     }
 
     const steamGeo = new THREE.BufferGeometry();
-    const steamN = 34;
+    const steamN = Q.steam;
     const steamPos = new Float32Array(steamN * 3);
     for (let k = 0; k < steamN; k++) {
       steamPos[k * 3] = (Math.random() - 0.5) * 0.55;
@@ -1052,32 +1285,74 @@ function initStage() {
     breakLight.visible = false;
     g.add(breakLight);
 
-    // A generic sediment layer keeps every added solid visible even when it
-    // has no bespoke model. Ten tiny lumps are enough for a teaching beaker.
+    // A low sediment bed plus irregular crystal/metal fragments reads as a
+    // real solid phase instead of a few floating beads.
     const sediment = new THREE.Group();
     sediment.position.y = 0.125;
     g.add(sediment);
+    const sedimentBed = new THREE.Mesh(
+      new THREE.CylinderGeometry(r * 0.76, r * 0.68, 0.038, seg, 1, false),
+      new THREE.MeshStandardMaterial({ color: 0xd6c69a, roughness: 0.8, metalness: 0.04 })
+    );
+    sedimentBed.position.y = 0.006;
+    sedimentBed.visible = false;
+    sedimentBed.renderOrder = 8;
+    sediment.add(sedimentBed);
     const solidBits = [];
-    for (let k = 0; k < 10; k++) {
+    const solidGeos = [
+      new THREE.IcosahedronGeometry(0.052, 0),
+      new THREE.TetrahedronGeometry(0.065, 0),
+      new THREE.DodecahedronGeometry(0.046, 0),
+      new THREE.OctahedronGeometry(0.052, 0)
+    ];
+    for (let k = 0; k < Q.solidBits; k++) {
       const bit = new THREE.Mesh(
-        new THREE.SphereGeometry(0.048, 10, 8),
-        new THREE.MeshStandardMaterial({ color: 0xd6c69a, roughness: 0.72, metalness: 0.08 })
+        solidGeos[k % solidGeos.length],
+        new THREE.MeshStandardMaterial({ color: 0xd6c69a, roughness: 0.72, metalness: 0.08, flatShading: true })
       );
+      bit.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
       bit.visible = false;
       sediment.add(bit);
       solidBits.push(bit);
     }
 
     // A thin colored layer makes precipitates readable in the 3D beaker.
-    // It is deliberately low and translucent so it does not hide the liquid.
+    // Tiny angular grains around the rim break up the cylinder silhouette.
     const precipLayer = new THREE.Mesh(
-      new THREE.CylinderGeometry(r * 0.82, r * 0.74, 0.12, 40),
-      new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.74, metalness: 0.02, transparent: true, opacity: 0.9 })
+      new THREE.CylinderGeometry(r * 0.82, r * 0.74, 0.12, seg, 1, false),
+      new THREE.MeshPhysicalMaterial({ color: 0xf4f5f6, roughness: 0.62, metalness: 0.02, transparent: true, opacity: 0.9, clearcoat: 0.12 })
     );
     precipLayer.position.y = 0.135;
     precipLayer.visible = false;
     precipLayer.renderOrder = 9;
     g.add(precipLayer);
+
+    const precipMound = new THREE.Mesh(
+      new THREE.SphereGeometry(r * 0.72, seg, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.72, metalness: 0.02, flatShading: true })
+    );
+    precipMound.position.y = 0.075;
+    precipMound.scale.y = 0.22;
+    precipMound.visible = false;
+    precipMound.renderOrder = 9;
+    g.add(precipMound);
+
+    const precipSpecks = new THREE.Group();
+    precipSpecks.position.y = 0.145;
+    precipSpecks.visible = false;
+    for (let k = 0; k < 18; k++) {
+      const grain = new THREE.Mesh(
+        new THREE.TetrahedronGeometry(0.022 + Math.random() * 0.02, 0),
+        new THREE.MeshStandardMaterial({ color: 0xf4f5f6, roughness: 0.7, metalness: 0.02, flatShading: true, transparent: true, opacity: 0.98 })
+      );
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 0.14 + Math.random() * 0.5;
+      grain.position.set(Math.cos(ang) * rad, 0.01 + Math.random() * 0.05, Math.sin(ang) * rad);
+      grain.rotation.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+      grain.renderOrder = 11;
+      precipSpecks.add(grain);
+    }
+    g.add(precipSpecks);
 
     const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.85, 18), hitMat);
     hit.position.y = 0.95;
@@ -1090,7 +1365,7 @@ function initStage() {
     g.scale.setScalar([1.32, 1.12, 0.98][i] || 1.16);
     g.userData = { type: 'beaker', index: i };
     beakerGroup.add(g);
-    beakerModels.push({ group: g, liquid, surface, bubbles, steam, mirror, mirrorRim, mirrorBottom, sediment, solidBits, precipLayer, label, hit, glassParts, shards, breakFlash, breakLight, broken: false, breakAtT: 0, bump: 0, bumpCd: 0, renderY: TOP_Y });
+    beakerModels.push({ group: g, liquid, surface, meniscus, gasHaze, gasMotes, gasMoteSeeds, bubbles, steam, mirror, mirrorRim, mirrorBottom, sediment, sedimentBed, solidBits, precipLayer, precipMound, precipSpecks, label, hit, glassParts, shards, breakFlash, breakLight, broken: false, breakAtT: 0, bump: 0, bumpCd: 0, renderY: TOP_Y });
   }
   state.beakers.forEach((_, i) => buildBeaker(i));
 
@@ -1317,7 +1592,7 @@ function initStage() {
         envMapIntensity: 2.0, clearcoat: 1, depthWrite: false
       }), 0.01);
       cover.position.set(0.02, 1.37, 0); cover.rotation.z = 0.035; cover.renderOrder = 6; g.add(cover);
-      const gas = cyl(0.5, 0.5, 1.05, 40, new THREE.MeshPhysicalMaterial({ color: 0xbfe7c9, transparent: true, opacity: 0.16, roughness: 0.1, depthWrite: false }));
+      const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.05, 40, 1, true), makeGasMaterial());
       gas.position.y = 0.66; gas.visible = false; g.add(gas);
       g.userData.gas = gas; labelY = 1.62; hitW = 1.18; hitH = 1.45; hitD = 1.18;
     } else if (kind === 'stopper') {
@@ -1666,6 +1941,8 @@ function initStage() {
 
   /* ---------- state updates ---------- */
   const tmpColor = new THREE.Color();
+  const liquidBlue = new THREE.Color(0x2fc3dd);
+  const whiteColor = new THREE.Color(0xffffff);
   function updateBeakerModel(m, b, t) {
     const g = m.group;
     let wx = mapX(b.deskX), wz = mapZ(b.deskY), targetY = TOP_Y;
@@ -1696,11 +1973,16 @@ function initStage() {
         m.breakAtT = t;
         m.liquid.visible = false;
         m.surface.visible = false;
+        m.meniscus.visible = false;
+        m.gasHaze.visible = false;
+        m.gasMotes.visible = false;
         m.steam.visible = false;
         m.bubbles.forEach(bu => { bu.m.visible = false; });
         m.mirror.visible = false;
         m.mirrorRim.visible = false;
         m.mirrorBottom.visible = false;
+        m.precipSpecks.visible = false;
+        m.precipMound.visible = false;
       }
     }
     if (broken) {
@@ -1735,13 +2017,21 @@ function initStage() {
     m.liquid.position.y = 0.12 + lh / 2;
     m.surface.visible = b.vol > 0.25;
     m.surface.position.y = 0.12 + lh;
+    m.meniscus.visible = b.vol > 0.25;
+    m.meniscus.position.y = 0.12 + lh;
     const c = b.vis && b.vis.color ? b.vis.color : [190, 235, 245];
     tmpColor.setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace);
     if (b.water) tmpColor.set(0x2fc3dd);
-    m.liquid.material.color.copy(tmpColor);
-    m.liquid.material.opacity = 0.66;
-    m.surface.material.color.copy(tmpColor).lerp(new THREE.Color(0xffffff), 0.3);
-    m.surface.material.opacity = 0.9;
+    else tmpColor.lerp(liquidBlue, b.vis && b.vis.color ? 0.10 : 0.34);
+    m.liquid.material.uniforms.uColor.value.copy(tmpColor);
+    m.liquid.material.uniforms.uDeep.value.copy(tmpColor).multiplyScalar(0.24);
+    m.liquid.material.uniforms.uOpacity.value = 0.86;
+    m.liquid.material.uniforms.uTime.value = t;
+    m.surface.material.uniforms.uColor.value.copy(tmpColor).lerp(whiteColor, 0.32);
+    m.surface.material.uniforms.uOpacity.value = 0.94;
+    m.surface.material.uniforms.uTime.value = t;
+    m.meniscus.material.color.copy(tmpColor).lerp(whiteColor, 0.34);
+    m.meniscus.material.opacity = 0.68;
 
     const hot = b.temp > 45;
     const boil = b.temp > 84 || b.fizz > 0.08;
@@ -1753,6 +2043,39 @@ function initStage() {
       bu.m.position.set(Math.sin(t * 1.6 + bu.ph) * 0.24, y, Math.cos(t * 1.3 + bu.ph) * 0.2);
       bu.m.scale.setScalar(0.7 + ph * 0.9);
     });
+
+    // Gas phase: a tinted, slow-moving haze in the headspace plus a few
+    // suspended motes. It deliberately sits behind the glass highlight.
+    const gasKeys = Object.keys(b.gas || {}).filter(k => b.gas[k] > 1e-5);
+    let gasTotal = 0;
+    let gasMain = '';
+    gasKeys.forEach(k => { if (b.gas[k] > gasTotal) { gasTotal = b.gas[k]; gasMain = k; } });
+    const showGas = gasKeys.length > 0 && b.vol > 0.25;
+    m.gasHaze.visible = showGas;
+    m.gasMotes.visible = showGas;
+    if (showGas) {
+      const head = Math.max(0.16, h - lh);
+      const hazeH = Math.min(0.95, Math.max(0.14, head * 0.92));
+      const tint = gasTint(gasMain);
+      m.gasHaze.scale.y = hazeH;
+      m.gasHaze.position.y = 0.09 + lh + hazeH * 0.5;
+      m.gasHaze.material.color.setHex(tint);
+      m.gasHaze.material.opacity = clamp(0.42 + gasTotal * 2.0, 0.42, 0.58);
+      m.gasMotes.material.color.setHex(tint).lerp(whiteColor, 0.10);
+      m.gasMotes.material.opacity = 0.58 + Math.min(0.2, gasTotal * 3.0);
+      const gpos = m.gasMotes.geometry.attributes.position;
+      for (let k = 0; k < m.gasMoteSeeds.length; k++) {
+        const seed = m.gasMoteSeeds[k];
+        const rise = ((seed.y + t * seed.sp) % 1 + 1) % 1;
+        gpos.setXYZ(
+          k,
+          seed.x + Math.sin(t * 0.7 + seed.ph) * 0.06,
+          0.09 + lh + rise * hazeH,
+          seed.z + Math.cos(t * 0.6 + seed.ph) * 0.045
+        );
+      }
+      gpos.needsUpdate = true;
+    }
 
     const steamOn = b.temp > 55 || !!b.steam;
     m.steam.visible = steamOn && b.vol > 0;
@@ -1776,22 +2099,35 @@ function initStage() {
     }
 
     const solidKeys = Object.keys(b.solids || {}).filter(k => b.solids[k] > 1e-4);
-    const solidSig = solidKeys.join('|');
+    const solidSig = solidKeys.map(k => k + ':' + (+b.solids[k]).toFixed(4)).join('|');
     if (m.solidSig !== solidSig) {
       m.solidSig = solidSig;
-      const palette = { Fe: 0x9aa3ad, Zn: 0xaeb8c2, Mg: 0xd6dfe6, Cu: 0xb96a3f, Na: 0xd8dde3, CaCO3: 0xd9dde2, CuO: 0x3a3a42, MnO2: 0x332f2c };
+      const palette = { Fe: 0x8e99a4, Zn: 0xaeb8c2, Mg: 0xd6dfe6, Cu: 0xb96a3f, Ag: 0xd8dde2, Al: 0xc8d0d6, Na: 0xd8dde3, CaCO3: 0xd9dde2, CuO: 0x3a3a42, MnO2: 0x332f2c };
+      const metals = new Set(['Fe', 'Zn', 'Mg', 'Cu', 'Ag', 'Al']);
       const extraCatalog = window.__EXTRA_REAGENTS__ || [];
-      const visibleBits = Math.min(10, solidKeys.length * 3);
+      const visibleBits = Math.min(Q.solidBits, Math.max(4, solidKeys.length * 4));
+      let mainSolid = '';
+      let mainAmt = 0;
+      solidKeys.forEach(k => { if (b.solids[k] > mainAmt) { mainAmt = b.solids[k]; mainSolid = k; } });
+      const mainRec = extraCatalog.find(r => r.solid === mainSolid);
+      const mainColor = palette[mainSolid] || (mainRec && mainRec.color ? new THREE.Color(mainRec.color).getHex() : 0xd6c69a);
+      m.sedimentBed.visible = solidKeys.length > 0;
+      m.sedimentBed.material.color.setHex(mainColor);
+      m.sedimentBed.material.roughness = metals.has(mainSolid) ? 0.34 : 0.8;
+      m.sedimentBed.material.metalness = metals.has(mainSolid) ? 0.58 : 0.04;
       m.solidBits.forEach((bit, k) => {
         bit.visible = k < visibleBits;
         if (!bit.visible) return;
         const key = solidKeys[k % solidKeys.length];
         const rec = extraCatalog.find(r => r.solid === key);
+        const isMetal = metals.has(key);
         bit.material.color.setHex(palette[key] || (rec && rec.color ? new THREE.Color(rec.color).getHex() : 0xd6c69a));
+        bit.material.metalness = isMetal ? 0.58 : 0.03;
+        bit.material.roughness = isMetal ? 0.34 : 0.76;
         const ang = k * 2.399;
         const rr = 0.10 + ((k * 7) % 5) * 0.035;
-        bit.position.set(Math.cos(ang) * rr, 0.02 + ((k * 3) % 4) * 0.012, Math.sin(ang) * rr);
-        bit.scale.setScalar(0.78 + ((k * 5) % 4) * 0.14);
+        bit.position.set(Math.cos(ang) * rr, 0.018 + ((k * 3) % 4) * 0.015, Math.sin(ang) * rr);
+        bit.scale.setScalar(0.78 + ((k * 5) % 4) * 0.16);
       });
     }
 
@@ -1803,6 +2139,8 @@ function initStage() {
         if (b.precip[k] > pTot) { pTot = b.precip[k]; pKey = k; }
       });
       m.precipLayer.visible = pTot > 1e-4;
+      m.precipMound.visible = pTot > 1e-4;
+      m.precipSpecks.visible = pTot > 1e-4;
       if (m.precipLayer.visible) {
         const precipPalette = {
           CaCO3: 0xf2f4f5, AgCl: 0xf7f7f7, BaSO4: 0xf4f4f4,
@@ -1810,10 +2148,22 @@ function initStage() {
           Cu: 0xb96a3f, CuCO3: 0x55a68e, BaCO3: 0xf4f4f4,
           MgOH2: 0xffffff, Ag2O: 0x6b5546
         };
-        m.precipLayer.material.color.setHex(precipPalette[pKey] || 0xf0f2f3);
+        const tint = precipPalette[pKey] || 0xf0f2f3;
+        m.precipLayer.material.color.setHex(tint);
+        m.precipLayer.material.opacity = 0.56;
         const ph = Math.min(0.26, 0.025 + pTot * 5.5);
         m.precipLayer.scale.y = ph / 0.12;
         m.precipLayer.position.y = 0.075 + ph / 2;
+        m.precipMound.material.color.setHex(tint);
+        m.precipMound.material.roughness = pKey === 'Fe2O3' || pKey === 'Cu' ? 0.5 : 0.78;
+        m.precipMound.scale.y = clamp(0.08 + ph * 1.25, 0.1, 0.34);
+        m.precipMound.position.y = 0.073;
+        m.precipSpecks.children.forEach((grain, k) => {
+          grain.material.color.setHex(tint);
+          grain.material.roughness = 0.72;
+          grain.scale.setScalar(0.7 + ((k * 3) % 4) * 0.12);
+        });
+        m.precipSpecks.position.y = 0.073 + ph + 0.004;
       }
     }
 
@@ -1891,7 +2241,15 @@ function initStage() {
         else { liq.scale.y = frac; liq.position.y = 0.1 + 0.45 * frac; }
       }
     }
-    if (g.userData.gas) g.userData.gas.visible = !!a.gas;
+    if (g.userData.gas) {
+      const gas = g.userData.gas;
+      gas.visible = !!a.gas;
+      if (a.gas) {
+        const tint = gasTint(a.gas.id);
+        gas.material.color.setHex(tint);
+        gas.material.opacity = 0.26 + Math.min(0.18, (a.gas.amount || 0) * 5.0);
+      }
+    }
     if (a.kind === 'trough' && g.userData.water) g.userData.water.visible = a.water !== false;
     m.label.el.innerHTML = (m.def ? m.def.name : a.kind) + (a.temp > 30 ? ' <b>' + Math.round(a.temp) + '°C</b>' : '');
     if (a.kind === 'stand') m.label.el.style.display = state.beakers.some(b => b.supportUid === a.uid) ? 'none' : '';
@@ -2520,6 +2878,8 @@ function initStage() {
     scene, camera, renderer, labelRenderer, THREE,
     beakers: beakerModels,
     apps: appModels,
+    engine: stageProfile,
+    quality: Q,
     resize,
     select: setSelected,
     resetView: function(){
@@ -2528,5 +2888,13 @@ function initStage() {
       controls.update();
     }
   };
+  renderer.domElement.addEventListener('webglcontextlost', function (event) {
+    event.preventDefault();
+    document.body.classList.remove('stage3d-ready');
+    document.body.classList.add('stage3d-fallback');
+    stageProfile.backend = '2d';
+    stageProfile.tier = 'compat';
+    mountStageBadge(stageProfile);
+  });
 }
 
