@@ -35,7 +35,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html
           git diff --cached --quiet || git commit -m "Sync white bench v9"
-          git push
+          git push origin HEAD:main
       - uses: actions/configure-pages@v5
       - name: Stage site
         run: |
