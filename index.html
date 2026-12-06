@@ -320,7 +320,7 @@
   .lamp-flame{
     position:absolute;left:50%;bottom:54px;width:17px;height:31px;transform:translateX(-50%) scaleY(.15);
     transform-origin:50% 100%;opacity:0;z-index:5;
-    background:linear-gradient(180deg,rgba(255,244,190,.98),rgba(255,170,62,.96) 52%,rgba(255,92,28,.55));
+    background:radial-gradient(ellipse at 50% 91%,rgba(118,196,255,.92),rgba(118,196,255,0) 42%),linear-gradient(180deg,rgba(255,244,190,.98),rgba(255,170,62,.96) 52%,rgba(255,92,28,.55));
     border-radius:50% 50% 44% 44%;
     clip-path:polygon(50% 0,68% 24%,84% 50%,90% 72%,73% 100%,27% 100%,10% 72%,16% 50%,32% 24%);
     filter:blur(.25px) drop-shadow(0 0 8px rgba(255,150,50,.8));
@@ -457,8 +457,10 @@
     100%{transform:translateY(-19px) scale(1.25);opacity:0}
   }
   @keyframes vesselSteam{
-    0%{transform:translateY(5px) scale(.82)}
-    100%{transform:translateY(-19px) scale(1.22)}
+    0%{transform:translate(0,5px) scale(.8);opacity:0}
+    22%{opacity:.5}
+    62%{opacity:.34}
+    100%{transform:translate(6px,-23px) scale(1.35);opacity:0}
   }
 
   /* 玻璃棒 */
@@ -501,13 +503,13 @@
     pointer-events:none;opacity:0;transition:opacity .25s;z-index:9;
   }
   .vessel-steam i{
-    position:absolute;bottom:0;width:4px;height:26px;border-radius:50%;opacity:.42;
-    background:rgba(235,249,255,.72);
-    filter:blur(.55px);box-shadow:0 0 7px rgba(220,245,255,.28);animation:vesselSteam 2.2s infinite ease-in-out;
+    position:absolute;bottom:0;width:7px;height:30px;border-radius:50%;opacity:0;
+    background:linear-gradient(180deg,rgba(235,249,255,0),rgba(238,251,255,.78) 34%,rgba(235,249,255,.06));
+    filter:blur(1.6px);box-shadow:0 0 9px rgba(220,245,255,.24);animation:vesselSteam 2.6s infinite ease-in-out;
   }
-  .vessel-steam i:nth-child(1){left:16px;animation-delay:.15s}
-  .vessel-steam i:nth-child(2){left:26px;height:34px;animation-delay:.85s}
-  .vessel-steam i:nth-child(3){left:34px;height:24px;animation-delay:1.35s}
+  .vessel-steam i:nth-child(1){left:14px;animation-delay:.15s}
+  .vessel-steam i:nth-child(2){left:26px;height:38px;animation-delay:.92s}
+  .vessel-steam i:nth-child(3){left:36px;height:28px;animation-delay:1.6s}
   .apparatus[data-steam="true"] .vessel-steam{opacity:1}
   .apparatus[data-heating="true"] .app-inner{filter:drop-shadow(0 0 6px rgba(255,140,55,.28))}
   .apparatus[data-hot="true"] .app-inner{filter:drop-shadow(0 0 9px rgba(255,132,46,.42))}
@@ -525,6 +527,64 @@
   .conical-body::before{content:"";position:absolute;left:15px;top:7px;width:4px;height:30px;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.52),transparent);transform:rotate(13deg)}
   .conical-liq{position:absolute;left:2px;right:2px;bottom:2px;height:0;transition:height .35s,background .35s;opacity:.9}
   .conical-steam{top:-14px}
+
+  /* 瓶内沸腾、液面高光与刻度：加热时给出更接近真实玻璃容器的反馈 */
+  .tube-liq,.flask-liq,.conical-liq{overflow:hidden;filter:saturate(1.12) brightness(.95)}
+  .tube-liq::before,.flask-liq::before,.conical-liq::before{
+    content:"";position:absolute;left:0;right:0;top:0;height:2px;border-radius:50%;
+    background:rgba(138,204,235,.76);box-shadow:0 1px 3px rgba(88,158,196,.3);z-index:3;
+  }
+  .vessel-bubble{
+    position:absolute;bottom:4%;width:5px;height:5px;border-radius:50%;
+    background:rgba(255,255,255,.14);border:1.4px solid rgba(255,255,255,.92);
+    box-shadow:0 0 0 1px rgba(78,142,182,.42),0 0 6px rgba(70,146,190,.55);opacity:0;pointer-events:none;z-index:2;
+  }
+  .vessel-bubble.b1{left:16%}
+  .vessel-bubble.b2{left:38%;width:4px;height:4px}
+  .vessel-bubble.b3{left:61%;width:7px;height:7px}
+  .vessel-bubble.b4{left:78%;width:4px;height:4px}
+  .apparatus[data-boiling="true"] .vessel-bubble{opacity:.28;animation:vesselBubble 1.12s infinite ease-in}
+  .apparatus[data-boiling="true"] .flask-liq::after,
+  .apparatus[data-boiling="true"] .conical-liq::after,
+  .apparatus[data-boiling="true"] .tube-liq::after{
+    content:"";position:absolute;left:3%;right:3%;top:0;height:4px;border-radius:50%;
+    background:linear-gradient(90deg,rgba(138,204,235,.12),rgba(228,249,255,.92),rgba(138,204,235,.12));
+    box-shadow:0 1px 3px rgba(82,154,196,.42);animation:surfaceBoil .92s infinite ease-in-out;
+  }
+  .apparatus[data-boiling="true"] .vessel-bubble.b2{animation-delay:.28s}
+  .apparatus[data-boiling="true"] .vessel-bubble.b3{animation-delay:.55s}
+  .apparatus[data-boiling="true"] .vessel-bubble.b4{animation-delay:.82s}
+  .vessel-marks{
+    position:absolute;right:5px;top:14%;bottom:13%;width:9px;pointer-events:none;z-index:2;opacity:.62;
+    background:repeating-linear-gradient(180deg,rgba(220,244,255,.56) 0 1px,transparent 1px 9px);
+  }
+  .vessel-cond{
+    position:absolute;width:3px;height:3px;border-radius:50%;background:rgba(235,249,255,.72);
+    box-shadow:0 0 4px rgba(225,248,255,.48);opacity:0;transition:opacity .35s;z-index:2;
+  }
+  .vessel-cond.c1{left:18%;top:15%}
+  .vessel-cond.c2{left:29%;top:22%;width:2px;height:2px}
+  .vessel-cond.c3{left:72%;top:17%;width:2px;height:2px}
+  .apparatus[data-steam="true"] .vessel-cond{opacity:.82}
+  .apparatus[data-heating="true"] .tube-liq,
+  .apparatus[data-heating="true"] .flask-liq,
+  .apparatus[data-heating="true"] .conical-liq{
+    box-shadow:0 -4px 14px rgba(255,132,50,.20),inset 0 4px 8px rgba(255,255,255,.16);
+  }
+  .lamp-flame::before{
+    content:"";position:absolute;left:50%;bottom:-2px;width:9px;height:12px;transform:translateX(-50%);
+    background:radial-gradient(ellipse at 50% 80%,rgba(99,182,255,.9),rgba(61,136,255,.22) 70%,transparent 80%);
+    border-radius:50%;filter:blur(1px);z-index:-1;
+  }
+  @keyframes vesselBubble{
+    0%{transform:translateY(0) scale(.62);opacity:.42}
+    18%{opacity:.95}
+    100%{transform:translateY(-34px) scale(1.18);opacity:.3}
+  }
+  @keyframes surfaceBoil{
+    0%,100%{transform:scaleX(.92);opacity:.44}
+    50%{transform:scaleX(1.06);opacity:.86}
+  }
 
   /* 坩埚 */
   .app-crucible .app-inner{width:58px;height:52px}
@@ -1231,7 +1291,7 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
       <li><b>桌面：</b>烧杯和器材都能按住拖动；点击烧杯可选中，双击倒掉，空白处可放下当前选中的器材。</li>
       <li><b>剂量：</b>实验台顶部可切换每次加入 10 / 20 / 30 mL 液体；指示剂固定 2 mL，固体每次 1 块。</li>
       <li><b>加热：</b>点击酒精灯点燃，拖到有溶液的烧杯下方即开始加热；烧杯下方「加热」也可。玻璃棒可搅拌，试管、圆底烧瓶、锥形瓶可从选中烧杯取样。</li>
-      <li><b>瓶类加热：</b>选中试管、圆底烧瓶、锥形瓶或集气瓶，在右侧点「开始加热」；也可把点燃的酒精灯拖到瓶底。液体会升温、冒水汽、沸腾并蒸发，集气瓶可加热但不装液体。</li>
+      <li><b>瓶类加热：</b>选中试管、圆底烧瓶、锥形瓶或集气瓶，在右侧点「开始加热」；也可把点燃的酒精灯拖到瓶底。液体会升温、冒水汽、沸腾并蒸发；沸腾时可见上升气泡、翻动液面和冷凝水珠，瓶侧带刻度，集气瓶可加热但不装液体。</li>
       <li><b>观察：</b>反应自动发生，颜色、气泡、沉淀、银镜、温度实时变化；右侧记录现象、配平方程式和电子转移。</li>
       <li><b>重置：</b>烧杯下方可单独「倒掉 / 清洗」，右上角可重置整个实验台与桌面器材。</li>
       <li><b>任务：</b>右侧 9 个任务会随操作自动判定完成。</li>
@@ -3577,18 +3637,18 @@ function apparatusInner(a){
       return '<div class="glass-rod"></div>';
     case 'tube':
       return '<div class="vessel-steam"><i></i><i></i><i></i></div>'+
-        '<div class="tube-rim"></div><div class="tube-body"><i class="tube-liq" style="height:'+(a.vol>0?Math.max(8,Math.min(72,a.vol*9)):0)+'%;background:'+appColor(a.sample&&a.sample.color)+'"></i></div>';
+        '<div class="tube-rim"></div><div class="tube-body"><i class="tube-liq" style="height:'+(a.vol>0?Math.max(8,Math.min(72,a.vol*9)):0)+'%;background:'+appColor(a.sample&&a.sample.color)+'"><span class="vessel-bubble b1"></span><span class="vessel-bubble b2"></span><span class="vessel-bubble b3"></span></i><span class="vessel-cond c1"></span><span class="vessel-cond c2"></span></div>';
     case 'flask': {
       const fh=a.vol>0?Math.max(8,Math.min(72,a.vol*5)):0;
       return '<div class="vessel-steam flask-steam"><i></i><i></i><i></i></div>'+
         '<div class="flask-rim"></div><div class="flask-neck"></div>'+
-        '<div class="flask-body"><i class="flask-liq" style="height:'+fh+'%;background:'+appColor(a.sample&&a.sample.color)+'"></i></div>';
+        '<div class="flask-body"><i class="flask-liq" style="height:'+fh+'%;background:'+appColor(a.sample&&a.sample.color)+'"><span class="vessel-bubble b1"></span><span class="vessel-bubble b2"></span><span class="vessel-bubble b3"></span><span class="vessel-bubble b4"></span></i><span class="vessel-marks"></span><span class="vessel-cond c1"></span><span class="vessel-cond c2"></span><span class="vessel-cond c3"></span></div>';
     }
     case 'conical': {
       const ch=a.vol>0?Math.max(8,Math.min(72,a.vol*5)):0;
       return '<div class="vessel-steam conical-steam"><i></i><i></i><i></i></div>'+
         '<div class="conical-rim"></div><div class="conical-neck"></div>'+
-        '<div class="conical-body"><i class="conical-liq" style="height:'+ch+'%;background:'+appColor(a.sample&&a.sample.color)+'"></i></div>';
+        '<div class="conical-body"><i class="conical-liq" style="height:'+ch+'%;background:'+appColor(a.sample&&a.sample.color)+'"><span class="vessel-bubble b1"></span><span class="vessel-bubble b2"></span><span class="vessel-bubble b3"></span></i><span class="vessel-marks"></span><span class="vessel-cond c1"></span><span class="vessel-cond c2"></span><span class="vessel-cond c3"></span></div>';
     }
     case 'crucible':
       return '<div class="crucible-body"></div><div class="crucible-lid"></div>';
@@ -3656,6 +3716,7 @@ function renderApparatus(){
     el.dataset.steam=a.steam?'true':'false';
     el.dataset.hot=a.hot?'true':'false';
     el.dataset.heating=a.heating?'true':'false';
+    el.dataset.boiling=a.boiling?'true':'false';
     el.style.left=a.x+'%';
     el.style.top=a.y+'%';
     let z=2;
@@ -4073,11 +4134,17 @@ function toggleAppHeat(a){
 function refreshAppVessel(a){
   const el=document.querySelector('.apparatus[data-uid="'+a.uid+'"]');
   if(!el) return;
-  const inner=el.querySelector('.app-inner');
-  if(inner) inner.innerHTML=apparatusInner(a);
   el.dataset.steam=a.steam?'true':'false';
   el.dataset.hot=a.hot?'true':'false';
   el.dataset.heating=a.heating?'true':'false';
+  el.dataset.boiling=a.boiling?'true':'false';
+  /* 只更新液面与颜色，不整块重绘，避免每 280ms 打断水汽/气泡动画 */
+  const liq=el.querySelector('.tube-liq,.flask-liq,.conical-liq');
+  if(liq){
+    const pct=a.vol>0?(a.kind==='tube'?Math.max(8,Math.min(72,a.vol*9)):Math.max(8,Math.min(72,a.vol*5))):0;
+    liq.style.height=pct+'%';
+    liq.style.background=appColor(a.sample&&a.sample.color);
+  }
   const def=EQUIP_BY_ID[a.kind];
   const label=el.querySelector('.app-label');
   if(label) label.textContent=(def?def.name:'器材')+appHeatExtra(a);
