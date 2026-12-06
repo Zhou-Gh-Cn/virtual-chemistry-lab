@@ -3869,6 +3869,7 @@ window.__lab={
   RX:RX,
   audit:function(){ return auditEquations(); },
   apparatus:function(){ return state.apparatus; },
+  toast:function(msg){ toast(msg); },
   addApp:function(kind,x,y){ addApparatus(kind,x,y); },
   heatApp:function(uid,on){
     const a=state.apparatus.find(function(x){ return x.uid===uid; });

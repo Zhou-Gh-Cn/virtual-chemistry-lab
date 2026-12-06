@@ -28,7 +28,7 @@ function initStage() {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   /* ---------- renderer ---------- */
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1332,50 +1332,155 @@ function initStage() {
 
   const deliveryGroup = new THREE.Group();
   scene.add(deliveryGroup);
+  const tubeHandleGroup = new THREE.Group();
+  scene.add(tubeHandleGroup);
+  const tubeHandleHits = [];
+  const tubeRingMat = new THREE.MeshBasicMaterial({ color: 0x6de6ff, transparent: true, opacity: 0.92, depthWrite: false, toneMapped: false });
+  const tubeRingLinkedMat = new THREE.MeshBasicMaterial({ color: 0x65ffd2, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false });
+  const tubeGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x9ee9ff, emissive: 0x063848, emissiveIntensity: 0.7,
+    roughness: 0.12, metalness: 0.02, transparent: true, opacity: 0.52,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+  const tubeCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xe4fbff, transparent: true, opacity: 0.38, depthWrite: false
+  });
+  const tubeSnapMarker = new THREE.Mesh(
+    new THREE.TorusGeometry(0.18, 0.02, 8, 32),
+    new THREE.MeshBasicMaterial({ color: 0x64f5ff, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false })
+  );
+  tubeSnapMarker.rotation.x = Math.PI / 2;
+  tubeSnapMarker.visible = false;
+  scene.add(tubeSnapMarker);
   let lastTubeSig = '';
 
   function portPoint(uid) {
-    const b = state.beakers.find(x => x.uid === uid);
-    if (b) return new THREE.Vector3(mapX(b.deskX), 1.72, mapZ(b.deskY));
+    if (typeof uid === 'string' && uid.indexOf('beaker-') === 0) {
+      const id = parseInt(uid.slice(7), 10);
+      const b = state.beakers.find(x => x.id === id);
+      return b ? new THREE.Vector3(mapX(b.deskX), 1.72 + (b.supportUid ? 0.999 : 0), mapZ(b.deskY)) : null;
+    }
     const a = state.apparatus.find(x => x.uid === uid);
     if (!a) return null;
     const h = (a.kind === 'gasjar' || a.kind === 'trough' || a.kind === 'flask' || a.kind === 'conical' || a.kind === 'tube') ? 1.5 : 1.0;
     return new THREE.Vector3(mapX(a.x), h, mapZ(a.y));
   }
 
+  function freeTubePoint(t, end) {
+    const f = t['free' + end];
+    if (f) return new THREE.Vector3(mapX(f.x), 0.82, mapZ(f.y));
+    const fx = Math.max(3, Math.min(97, t.x + (end === 'A' ? -5 : 5)));
+    return new THREE.Vector3(mapX(fx), 0.82, mapZ(t.y));
+  }
+
+  function clearTubeHandles() {
+    for (let i = tubeHandleHits.length - 1; i >= 0; i--) {
+      const idx = pickables.indexOf(tubeHandleHits[i]);
+      if (idx >= 0) pickables.splice(idx, 1);
+    }
+    tubeHandleHits.length = 0;
+    tubeHandleGroup.clear();
+  }
+
+  function addTubeHandle(t, end, point, linked) {
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.105, 0.022, 8, 24),
+      linked ? tubeRingLinkedMat : tubeRingMat
+    );
+    ring.position.copy(point);
+    ring.rotation.x = Math.PI / 2;
+    ring.renderOrder = 8;
+    tubeHandleGroup.add(ring);
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), hitMat);
+    hit.position.copy(point);
+    hit.userData = {
+      type: 'tubeEnd',
+      uid: t.uid,
+      end: end,
+      label: (lab.appDefs.delivery || {}).name || '导管'
+    };
+    tubeHandleGroup.add(hit);
+    pickables.push(hit);
+    tubeHandleHits.push(hit);
+  }
+
   function updateDelivery(force) {
     const tubes = state.apparatus.filter(a => a.kind === 'delivery');
-    const sig = tubes.map(t => t.uid + ':' + (t.tubeA || '') + ':' + (t.tubeB || '') + ':' + t.x + ':' + t.y).join('|');
+    const benchSig = state.beakers.map(b => b.deskX + ',' + b.deskY + ',' + (b.supportUid || '')).join(';');
+    const appSig = state.apparatus.map(a => a.uid + ',' + a.x + ',' + a.y).join(';');
+    const sig = tubes.map(t => t.uid + ':' + (t.tubeA || '') + ':' + (t.tubeB || '') + ':' + t.x + ':' + t.y + ':' + JSON.stringify(t.freeA || null) + ':' + JSON.stringify(t.freeB || null)).join('|') + '|' + benchSig + '|' + appSig;
     if (!force && sig === lastTubeSig) return;
     lastTubeSig = sig;
     deliveryGroup.clear();
+    clearTubeHandles();
     tubes.forEach(t => {
       const p1 = t.tubeA ? portPoint(t.tubeA) : null;
       const p2 = t.tubeB ? portPoint(t.tubeB) : null;
+      const e1 = p1 || freeTubePoint(t, 'A');
+      const e2 = p2 || freeTubePoint(t, 'B');
       let curve;
       if (p1 && p2) {
         const mid = p1.clone().add(p2).multiplyScalar(0.5);
         mid.y = Math.max(p1.y, p2.y) + 0.65;
         curve = new THREE.CatmullRomCurve3([p1, mid, p2]);
       } else {
-        const base = new THREE.Vector3(mapX(t.x), 0.7, mapZ(t.y));
-        curve = new THREE.CatmullRomCurve3([
-          base.clone().add(new THREE.Vector3(-0.55, 0, 0)),
-          base.clone().add(new THREE.Vector3(-0.3, 0.8, 0)),
-          base.clone().add(new THREE.Vector3(0.3, 0.8, 0)),
-          base.clone().add(new THREE.Vector3(0.55, 0, 0))
-        ]);
+        const mid = e1.clone().add(e2).multiplyScalar(0.5);
+        mid.y = Math.max(e1.y, e2.y) + 0.62;
+        curve = new THREE.CatmullRomCurve3([e1, mid, e2]);
       }
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.035, 10, false), glassMat);
-      tube.renderOrder = 4;
+      const geo = new THREE.TubeGeometry(curve, 48, 0.05, 10, false);
+      const tube = new THREE.Mesh(geo, tubeGlassMat);
+      tube.renderOrder = 5;
       deliveryGroup.add(tube);
+      const core = new THREE.Mesh(geo, tubeCoreMat);
+      core.scale.setScalar(0.55);
+      core.renderOrder = 6;
+      deliveryGroup.add(core);
       if (p1) {
         const ring = torus(0.075, 0.012, glassEdgeMat, 24); ring.position.copy(p1); ring.rotation.x = Math.PI / 2; deliveryGroup.add(ring);
       }
       if (p2) {
         const ring = torus(0.075, 0.012, glassEdgeMat, 24); ring.position.copy(p2); ring.rotation.x = Math.PI / 2; deliveryGroup.add(ring);
       }
+      addTubeHandle(t, 'A', e1, !!p1);
+      addTubeHandle(t, 'B', e2, !!p2);
     });
+  }
+
+  const TUBE_PORT_KINDS = { gasjar: 1, trough: 1, tube: 1, flask: 1, conical: 1 };
+  function tubePortCandidates(excludeUid) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const list = [];
+    const add = (uid, label, point) => {
+      if (!point || uid === excludeUid) return;
+      const v = point.clone().project(camera);
+      if (v.z < -1 || v.z > 1) return;
+      list.push({
+        uid, label, point,
+        sx: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+        sy: rect.top + (-v.y * 0.5 + 0.5) * rect.height
+      });
+    };
+    state.beakers.forEach(b => add('beaker-' + b.id, '烧杯 ' + b.name, portPoint('beaker-' + b.id)));
+    state.apparatus.forEach(a => {
+      if (a.kind === 'delivery' || !TUBE_PORT_KINDS[a.kind]) return;
+      add(a.uid, (lab.appDefs[a.kind] || {}).name || a.kind, portPoint(a.uid));
+    });
+    return list;
+  }
+
+  function nearestTubePortClient(clientX, clientY, excludeUid) {
+    const list = tubePortCandidates(excludeUid);
+    let best = null;
+    list.forEach(p => {
+      const d = Math.hypot(p.sx - clientX, p.sy - clientY);
+      if (d <= 76 && (!best || d < best.d)) best = { ...p, d };
+    });
+    return best;
+  }
+
+  function tubeOtherUid(t, end) {
+    return end === 'A' ? t.tubeB : t.tubeA;
   }
 
   rebuildApps();
@@ -1399,6 +1504,7 @@ function initStage() {
     }
   });
   lab.sync();
+  updateDelivery(true);
 
   /* ---------- state updates ---------- */
   const tmpColor = new THREE.Color();
@@ -1864,7 +1970,13 @@ function initStage() {
     pointerNdc(ev);
     raycaster.setFromCamera(ptr, camera);
     const hits = raycaster.intersectObjects(pickables, false);
-    return hits.length ? hits[0].object.userData : null;
+    if (!hits.length) return null;
+    // Tube handles sit on top of beaker mouths and can be a few millimetres
+    // behind the glass in ray space; keep them grabbable instead of letting
+    // the beaker swallow the pointer.
+    const tubeHit = hits.find(h => h.object.userData && h.object.userData.type === 'tubeEnd');
+    if (tubeHit && tubeHit.distance <= hits[0].distance + 0.9) return tubeHit.object.userData;
+    return hits[0].object.userData;
   }
 
   function planeAt(ev) {
@@ -1881,6 +1993,19 @@ function initStage() {
     ev.preventDefault();
     ev.stopPropagation();
     controls.enabled = false;
+    if (hit.type === 'tubeEnd') {
+      const t = state.apparatus.find(x => x.uid === hit.uid && x.kind === 'delivery');
+      if (!t) return;
+      drag = {
+        hit,
+        sx: ev.clientX, sy: ev.clientY,
+        moved: false,
+        tubeDetached: false,
+        tubeTarget: null
+      };
+      try { renderer.domElement.setPointerCapture(ev.pointerId); } catch (e) {}
+      return;
+    }
     const p = planeAt(ev);
     drag = {
       hit,
@@ -1905,6 +2030,33 @@ function initStage() {
     if (!drag.moved && Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy) > 4) drag.moved = true;
     if (!drag.moved) return;
     ev.preventDefault();
+    if (drag.hit.type === 'tubeEnd') {
+      const t = state.apparatus.find(x => x.uid === drag.hit.uid && x.kind === 'delivery');
+      if (!t) return;
+      const end = drag.hit.end;
+      if (!drag.tubeDetached) {
+        const linkedUid = t['tube' + end];
+        const start = linkedUid ? portPoint(linkedUid) : freeTubePoint(t, end);
+        if (start) t['free' + end] = { x: pctX(start.x), y: pctZ(start.z) };
+        t['tube' + end] = null;
+        drag.tubeDetached = true;
+      }
+      const p = planeAt(ev);
+      if (!p) return;
+      const cb = clampBench(p.x, p.z, 0.12);
+      t['free' + end] = { x: pctX(cb.x), y: pctZ(cb.z) };
+      const near = nearestTubePortClient(ev.clientX, ev.clientY, tubeOtherUid(t, end));
+      drag.tubeTarget = near;
+      if (near) {
+        tubeSnapMarker.position.copy(near.point);
+        tubeSnapMarker.position.y += 0.015;
+        tubeSnapMarker.visible = true;
+      } else {
+        tubeSnapMarker.visible = false;
+      }
+      updateDelivery(true);
+      return;
+    }
     const p = planeAt(ev);
     if (!p) return;
     const dx = p.x - drag.startX;
@@ -1976,6 +2128,23 @@ function initStage() {
     drag = null;
     controls.enabled = true;
     try { renderer.domElement.releasePointerCapture(ev.pointerId); } catch (e) {}
+    if (d.hit.type === 'tubeEnd') {
+      tubeSnapMarker.visible = false;
+      if (!d.moved) return;
+      const t = state.apparatus.find(x => x.uid === d.hit.uid && x.kind === 'delivery');
+      if (t && d.tubeTarget) {
+        t['tube' + d.hit.end] = d.tubeTarget.uid;
+        t['free' + d.hit.end] = {
+          x: pctX(d.tubeTarget.point.x),
+          y: pctZ(d.tubeTarget.point.z)
+        };
+        if (lab.toast) lab.toast('导管端点已连接 · ' + d.tubeTarget.label);
+      }
+      updateDelivery(true);
+      lab.sync();
+      if (lab.desk) lab.desk();
+      return;
+    }
     if (!d.moved) {
       if (d.hit.type === 'beaker') {
         const i = d.hit.index;
