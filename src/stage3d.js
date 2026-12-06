@@ -1256,6 +1256,43 @@ function initStage() {
       const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.55, 40), waterMat);
       liq.position.y = 0.34; liq.visible = false; g.add(liq);
       g.userData.liquid = liq; labelY = 1.65; hitW = 1.3; hitH = 1.55; hitD = 1.3;
+    } else if (kind === 'sepfunnel') {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 32), glassMat);
+      bulb.position.y = 0.46; bulb.scale.set(1, 1.12, 1); bulb.renderOrder = 4; g.add(bulb);
+      const bulbShell = new THREE.Mesh(new THREE.SphereGeometry(0.425, 32, 20), glassShellMat);
+      bulbShell.position.y = 0.46; bulbShell.scale.set(1, 1.12, 1); bulbShell.renderOrder = 7; g.add(bulbShell);
+      const neck = cyl(0.11, 0.15, 0.3, 32, glassMat); neck.position.y = 0.92; neck.renderOrder = 4; g.add(neck);
+      const rim = torus(0.11, 0.012, glassEdgeMat, 36); rim.rotation.x = Math.PI / 2; rim.position.y = 1.08; rim.renderOrder = 5; g.add(rim);
+      const stem = cyl(0.045, 0.07, 0.34, 24, glassMat); stem.position.y = 0.14; stem.renderOrder = 4; g.add(stem);
+      const cock = cyl(0.065, 0.065, 0.2, 16, metalMat); cock.rotation.z = Math.PI / 2; cock.position.set(0.17, 0.2, 0); g.add(cock);
+      const knob = cyl(0.03, 0.03, 0.08, 12, metalMat); knob.rotation.x = Math.PI / 2; knob.position.set(0.29, 0.2, 0); g.add(knob);
+      const liq = new THREE.Mesh(new THREE.SphereGeometry(0.36, 32, 20), waterMat);
+      liq.position.y = 0.43; liq.visible = false; g.add(liq); g.userData.liquid = liq;
+      labelY = 1.32; hitW = 0.95; hitH = 1.25; hitD = 0.95;
+    } else if (kind === 'three') {
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, 48, 32), glassMat);
+      body.position.y = 0.52; body.renderOrder = 4; g.add(body);
+      const bodyShell = new THREE.Mesh(new THREE.SphereGeometry(0.465, 32, 20), glassShellMat);
+      bodyShell.position.y = 0.52; bodyShell.renderOrder = 7; g.add(bodyShell);
+      const neckDefs = [{ x: 0, y: 1.02, h: 0.42, rz: 0 }, { x: -0.25, y: 0.99, h: 0.34, rz: 0.42 }, { x: 0.25, y: 0.99, h: 0.34, rz: -0.42 }];
+      neckDefs.forEach(n => {
+        const neck = cyl(0.12, 0.15, n.h, 32, glassMat);
+        neck.position.set(n.x, n.y, 0); neck.rotation.z = n.rz; neck.renderOrder = 4; g.add(neck);
+        const ring = torus(0.12, 0.012, glassEdgeMat, 36);
+        ring.rotation.x = Math.PI / 2; ring.rotation.z = n.rz;
+        ring.position.set(n.x + Math.sin(-n.rz) * n.h * 0.5, n.y + Math.cos(n.rz) * n.h * 0.5, 0); ring.renderOrder = 5; g.add(ring);
+      });
+      const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.55, 40), waterMat);
+      liq.position.y = 0.4; liq.visible = false; g.add(liq); g.userData.liquid = liq;
+      labelY = 1.62; hitW = 1.12; hitH = 1.5; hitD = 1.12;
+    } else if (kind === 'longfunnel') {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.4, 40, 1, true), glassMat);
+      cone.rotation.x = Math.PI; cone.position.y = 1.0; cone.renderOrder = 4; g.add(cone);
+      const rim = torus(0.4, 0.013, glassEdgeMat, 42); rim.rotation.x = Math.PI / 2; rim.position.y = 1.2; rim.renderOrder = 5; g.add(rim);
+      const stem = cyl(0.045, 0.06, 0.92, 20, glassMat); stem.position.y = 0.47; stem.renderOrder = 4; g.add(stem);
+      const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.05, 0.62, 16), waterMat);
+      liq.position.y = 0.35; liq.visible = false; g.add(liq); g.userData.liquid = liq;
+      labelY = 1.48; hitW = 0.86; hitH = 1.48; hitD = 0.86;
     } else if (kind === 'gasjar') {
       const jar = cyl(0.55, 0.55, 1.25, 48, glassMat); jar.position.y = 0.68; jar.renderOrder = 4; g.add(jar);
       const bottom = cyl(0.55, 0.55, 0.03, 48, glassMat); bottom.position.y = 0.06; bottom.renderOrder = 4; g.add(bottom);
@@ -1441,7 +1478,7 @@ function initStage() {
     }
     const a = state.apparatus.find(x => x.uid === uid);
     if (!a) return null;
-    const h = (a.kind === 'gasjar' || a.kind === 'trough' || a.kind === 'flask' || a.kind === 'conical' || a.kind === 'tube') ? 1.5 : 1.0;
+    const h = (a.kind === 'gasjar' || a.kind === 'trough' || a.kind === 'flask' || a.kind === 'conical' || a.kind === 'tube' || a.kind === 'three' || a.kind === 'sepfunnel' || a.kind === 'longfunnel') ? 1.5 : 1.0;
     return new THREE.Vector3(mapX(a.x), h, mapZ(a.y));
   }
 
@@ -1794,6 +1831,9 @@ function initStage() {
         if (a.kind === 'flask') liq.scale.y = frac;
         else if (a.kind === 'conical') { liq.scale.y = frac; liq.position.y = 0.15 + 0.35 * frac; }
         else if (a.kind === 'tube') { liq.scale.y = frac; liq.position.y = 0.1 + 0.5 * frac; }
+        else if (a.kind === 'three') { liq.scale.y = frac; liq.position.y = 0.2 + 0.22 * frac; }
+        else if (a.kind === 'longfunnel') { liq.scale.y = frac; liq.position.y = 0.12 + 0.28 * frac; }
+        else if (a.kind === 'sepfunnel') { liq.scale.y = frac; liq.position.y = 0.18 + 0.22 * frac; }
         else { liq.scale.y = frac; liq.position.y = 0.1 + 0.45 * frac; }
       }
     }

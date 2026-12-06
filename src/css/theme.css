@@ -349,6 +349,37 @@ main{grid-template-columns:260px minmax(0,1fr) 342px;gap:14px;padding:0 20px 18p
 .thermo-mercury{position:absolute;left:2px;right:2px;bottom:2px;height:34%;background:linear-gradient(180deg,#ff9f0a,#ff453a);border-radius:3px;transition:height .4s}
 .thermo-bulb{position:absolute;left:5px;bottom:1px;width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb340,#ff453a 62%,#a81f18);box-shadow:0 3px 6px rgba(0,0,0,.3)}
 
+/* 专用器材：分液漏斗 / 三颈烧瓶 / 长颈漏斗 */
+.app-sepfunnel .app-inner{width:58px;height:100px}
+.sep-neck{position:absolute;left:23px;top:0;width:12px;height:14px;border-left:1px solid rgba(205,235,255,.5);border-right:1px solid rgba(205,235,255,.5);background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(120,170,205,.1));z-index:2}
+.sep-neck::before{content:"";position:absolute;left:-3px;right:-3px;top:-2px;height:4px;border-radius:50%;background:linear-gradient(180deg,rgba(245,253,255,.6),rgba(145,185,215,.14));border:1px solid rgba(205,235,255,.42)}
+.sep-bulb{position:absolute;left:6px;right:6px;top:12px;height:48px;border:1px solid rgba(205,235,255,.46);border-radius:48% 48% 44% 44% / 38% 38% 62% 62%;background:linear-gradient(155deg,rgba(230,248,255,.25),rgba(100,145,180,.08));overflow:hidden;box-shadow:inset 0 0 13px rgba(255,255,255,.1),0 5px 10px rgba(0,0,0,.26)}
+.sep-bulb::before{content:"";position:absolute;left:8px;top:8px;width:4px;height:23px;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent);transform:rotate(15deg)}
+.sep-liq{position:absolute;left:2px;right:2px;bottom:2px;height:0;border-radius:0 0 46% 46% / 0 0 60% 60%;transition:height .35s,background .35s;opacity:.9;overflow:hidden}
+.sep-stem{position:absolute;left:26px;top:57px;width:6px;height:31px;border-left:1px solid rgba(205,235,255,.5);border-right:1px solid rgba(205,235,255,.5);background:rgba(225,245,255,.12);z-index:1}
+.sep-cock{position:absolute;left:16px;top:70px;width:26px;height:8px;border-radius:4px;background:linear-gradient(180deg,#dbe8ef,#7f95a5);border:1px solid rgba(240,251,255,.42);box-shadow:0 2px 4px rgba(0,0,0,.32);z-index:3}
+.sep-cock i{position:absolute;left:9px;top:-3px;width:8px;height:14px;border-radius:2px;background:linear-gradient(90deg,#a8bac6,#eef7fb,#7f95a5);transform:rotate(12deg)}
+
+.app-three .app-inner{width:88px;height:104px}
+.three-body{position:absolute;left:5px;right:5px;top:25px;bottom:2px;border:1px solid rgba(205,235,255,.46);border-radius:49% 49% 44% 44% / 38% 38% 62% 62%;background:linear-gradient(155deg,rgba(230,248,255,.25),rgba(100,145,180,.08));overflow:hidden;box-shadow:inset 0 0 15px rgba(255,255,255,.1),0 5px 10px rgba(0,0,0,.26)}
+.three-body::before{content:"";position:absolute;left:10px;top:11px;width:4px;height:30px;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.55),transparent);transform:rotate(16deg)}
+.three-liq{position:absolute;left:2px;right:2px;bottom:2px;height:0;border-radius:0 0 46% 46% / 0 0 60% 60%;transition:height .35s,background .35s;opacity:.9;overflow:hidden}
+.three-neck{position:absolute;width:8px;height:28px;border-left:1px solid rgba(205,235,255,.5);border-right:1px solid rgba(205,235,255,.5);background:linear-gradient(90deg,rgba(255,255,255,.28),rgba(120,170,205,.1));z-index:2}
+.three-neck.cen{left:40px;top:0;height:27px}
+.three-neck.left{left:20px;top:9px;transform:rotate(20deg);transform-origin:50% 100%}
+.three-neck.right{right:20px;top:9px;transform:rotate(-20deg);transform-origin:50% 100%}
+.three-neck::before{content:"";position:absolute;left:-3px;right:-3px;top:-2px;height:4px;border-radius:50%;background:linear-gradient(180deg,rgba(245,253,255,.6),rgba(145,185,215,.14));border:1px solid rgba(205,235,255,.42)}
+
+.app-longfunnel .app-inner{width:56px;height:106px}
+.lf-cone{position:absolute;left:8px;top:0;width:40px;height:43px;clip-path:polygon(0 0,100% 0,58% 100%,42% 100%);background:linear-gradient(155deg,rgba(232,249,255,.42),rgba(110,165,200,.14));border:1px solid rgba(205,235,255,.45);z-index:2}
+.lf-cone::before{content:"";position:absolute;left:8px;top:6px;width:4px;height:24px;border-radius:3px;background:linear-gradient(180deg,rgba(255,255,255,.6),transparent);transform:rotate(18deg)}
+.lf-stem{position:absolute;left:25px;top:37px;width:6px;height:66px;border-left:1px solid rgba(205,235,255,.5);border-right:1px solid rgba(205,235,255,.5);background:rgba(225,245,255,.12);z-index:1}
+.lf-liq{position:absolute;left:26px;bottom:4px;width:4px;height:0;border-radius:2px;transition:height .35s,background .35s;opacity:.9;z-index:2}
+
+.tube-liq,.flask-liq,.conical-liq,.three-liq,.sep-liq,.lf-liq{overflow:hidden;filter:saturate(1.12) brightness(.95)}
+.tube-liq::before,.flask-liq::before,.conical-liq::before,.three-liq::before,.sep-liq::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;border-radius:50%;background:rgba(138,204,235,.76);box-shadow:0 1px 3px rgba(88,158,196,.3);z-index:3}
+.apparatus[data-boiling="true"] .three-liq::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent,rgba(255,255,255,.18) 45%,transparent 70%);animation:vesselBubble 1.12s infinite linear}
+
 @media (max-width:1240px){
   main{grid-template-columns:232px minmax(0,1fr) 312px}
   .beaker-card{width:190px}

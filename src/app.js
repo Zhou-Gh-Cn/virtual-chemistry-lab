@@ -298,6 +298,9 @@ const EQUIPMENT = [
   {id:'tube',    name:'试管',   en:'TUBE',     cat:'反应', spec:'18×180 mm', desc:'点击从当前选中的烧杯取 5 mL 样品；选中后可加热'},
   {id:'flask',   name:'圆底烧瓶', en:'FLASK',   cat:'反应', spec:'250 mL', desc:'点击从当前选中的烧杯取 10 mL 样品；选中后可加热'},
   {id:'conical', name:'锥形瓶', en:'CONICAL', cat:'反应', spec:'250 mL', desc:'点击从当前选中的烧杯取 10 mL 样品；选中后可加热'},
+  {id:'sepfunnel',name:'分液漏斗', en:'SEP FUNNEL', cat:'反应', spec:'250 mL', desc:'点击从选中烧杯取样 10 mL，演示分液与放液；右侧可倒空'},
+  {id:'three',   name:'三颈烧瓶', en:'3-NECK FLASK', cat:'反应', spec:'250 mL', desc:'点击取样 10 mL；三个瓶口便于加料、导气，选中后可加热'},
+  {id:'longfunnel',name:'长颈漏斗', en:'LONG FUNNEL', cat:'辅助', spec:'60 mL', desc:'先在试剂架选液体，再点漏斗取液 10 mL；再点放入选中烧杯'},
   {id:'dropper', name:'胶头滴管',en:'DROPPER', cat:'辅助', spec:'1 mL', desc:'先在试剂架选液体，再点击滴管向选中烧杯滴加 1 mL'},
   {id:'rack',    name:'试管架', en:'RACK',     cat:'支撑', spec:'12 孔', desc:'放置试管，保持桌面整洁'},
   {id:'tripod',  name:'三脚架', en:'TRIPOD',   cat:'支撑', spec:'中号', desc:'支撑石棉网或蒸发皿，下方可放酒精灯'},
@@ -321,8 +324,8 @@ EQUIPMENT.forEach(function(e){
   EQUIP_SEARCH[e.id]=(e.name+' '+e.en+' '+e.spec+' '+e.desc+' '+e.id).toLowerCase();
 });
 const EQUIP_BY_ID = Object.fromEntries(EQUIPMENT.map(e=>[e.id,e]));
-const HEATABLE_APP = new Set(['tube','flask','conical','gasjar']);
-const VESSEL_APP = new Set(['tube','flask','conical']);
+const HEATABLE_APP = new Set(['tube','flask','conical','three','gasjar']);
+const VESSEL_APP = new Set(['tube','flask','conical','three','sepfunnel']);
 function isHeatableApp(a){ return !!a && HEATABLE_APP.has(a.kind); }
 function isVesselApp(a){ return !!a && VESSEL_APP.has(a.kind); }
 
@@ -353,6 +356,9 @@ const EQUIP_ICONS = {
   tube:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8v26a6 6 0 0 0 12 0V8M18 8h12M20 25h8"/></svg>',
   flask:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6h8M22 6v12L12 36c-1 4 2 6 5 6h14c3 0 6-2 5-6L26 18V6"/><path d="M16 36h16M15 31h18"/></svg>',
   conical:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 6h10M22 6v10L12 38c-1 3 1 4 4 4h16c3 0 5-1 4-4L26 16V6"/><path d="M16 32h16M14 37h20"/></svg>',
+  sepfunnel:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5h8M22 5v6M18 13c-5 4-7 10-7 15 0 6 5 9 13 9s13-3 13-9c0-5-2-11-7-15"/><path d="M24 37v7M19 44h10M14 26h20M30 26h5"/></svg>',
+  three:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M24 20c-7 0-12 5-12 11 0 7 5 12 12 12s12-5 12-12c0-6-5-11-12-11z"/><path d="M24 20V7M21 7h6M13 19l-6-8M13 19H8M35 19l6-8M35 19h5M17 31h14"/></svg>',
+  longfunnel:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 7h28L29 25v16M19 25v16M15 41h18M10 7l10 18h8L38 7"/><path d="M20 33h8"/></svg>',
   rack:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 36h32M11 24h26M14 24v12M24 24v12M34 24v12M14 10v14M24 10v14M34 10v14M12 10h24"/></svg>',
   tripod:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="24" cy="18" rx="13" ry="4"/><path d="M24 18v10M24 28L12 40M24 28l12 12M12 40h24"/></svg>',
   gauze:'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="14" width="32" height="20" rx="2"/><path d="M8 20h32M8 28h32M16 14v20M24 14v20M32 14v20"/></svg>',
@@ -2952,6 +2958,21 @@ function apparatusInner(a){
         '<div class="conical-rim"></div><div class="conical-neck"></div>'+
         '<div class="conical-body"><i class="conical-liq" style="height:'+ch+'%;background:'+appColor(a.sample&&a.sample.color)+'"><span class="vessel-bubble b1"></span><span class="vessel-bubble b2"></span><span class="vessel-bubble b3"></span></i><span class="vessel-marks"></span><span class="vessel-cond c1"></span><span class="vessel-cond c2"></span><span class="vessel-cond c3"></span></div>';
     }
+    case 'sepfunnel': {
+      const sh=a.vol>0?Math.max(10,Math.min(72,a.vol*4)):0;
+      return '<div class="sep-neck"></div><div class="sep-bulb"><i class="sep-liq" style="height:'+sh+'%;background:'+appColor(a.sample&&a.sample.color)+'"></i></div>'+
+        '<div class="sep-stem"></div><div class="sep-cock"><i></i></div>';
+    }
+    case 'three': {
+      const th=a.vol>0?Math.max(8,Math.min(72,a.vol*5)):0;
+      return '<div class="vessel-steam three-steam"><i></i><i></i><i></i></div>'+
+        '<div class="three-neck left"></div><div class="three-neck cen"></div><div class="three-neck right"></div>'+
+        '<div class="three-body"><i class="three-liq" style="height:'+th+'%;background:'+appColor(a.sample&&a.sample.color)+'"><span class="vessel-bubble b1"></span><span class="vessel-bubble b2"></span><span class="vessel-bubble b3"></span></i><span class="vessel-marks"></span><span class="vessel-cond c1"></span><span class="vessel-cond c2"></span></div>';
+    }
+    case 'longfunnel': {
+      const lh=a.vol>0?Math.max(10,Math.min(62,a.vol*5)):0;
+      return '<div class="lf-cone"></div><div class="lf-stem"></div><i class="lf-liq" style="height:'+lh+'%;background:'+appColor(a.sample&&a.sample.color)+'"></i>';
+    }
     case 'crucible':
       return '<div class="crucible-body"></div><div class="crucible-lid"></div>';
     case 'balance':
@@ -3389,7 +3410,8 @@ function interactApp(a){
   }
   if(a.kind==='rod'){ stirBeaker(); return; }
   if(a.kind==='tube'){ sampleTube(a); return; }
-  if(a.kind==='flask' || a.kind==='conical'){ sampleVessel(a, 10); return; }
+  if(a.kind==='flask' || a.kind==='conical' || a.kind==='three' || a.kind==='sepfunnel'){ sampleVessel(a, 10); return; }
+  if(a.kind==='longfunnel'){ useLongFunnel(a); return; }
   if(a.kind==='dish'){ useDish(a); return; }
   if(a.kind==='crucible'){
     a.lid=!a.lid;
@@ -3482,6 +3504,7 @@ function appHeatExtra(a){
 function describeApparatus(a){
   if(!a) return '器材';
   if(a.kind==='match') return a.lit?'火柴已划燃':'火柴 · 点击划燃';
+  if(a.kind==='longfunnel') return a.vol>0?('待加入 · '+(a.sample&&a.sample.label||'液体')):'空漏斗 · 先在试剂架选液体';
   if(a.kind==='gasjar'){
     if(a.gas) return '集气 · '+gasLabel(a.gas.id)+' · '+(a.gas.amount*1000).toFixed(0)+' mmol';
     return a.heating?('空瓶加热 · '+a.temp.toFixed(1)+' °C'):'空瓶 · '+a.temp.toFixed(1)+' °C';
@@ -3494,6 +3517,7 @@ function describeApparatus(a){
 }
 function emptyVessel(a){
   a.vol=0; a.sample=null; a.water=false; a.steam=false; a.boiling=false; a.residue=false;
+  a.reagentId=null;
   renderApparatus(); renderInfo();
   log(null, '倒空「'+(EQUIP_BY_ID[a.kind]||{}).name+'」','','sys');
   toast('已倒空「'+(EQUIP_BY_ID[a.kind]||{}).name+'」');
@@ -3512,6 +3536,33 @@ function sampleVessel(a, amount){
   log(null,'用'+EQUIP_BY_ID[a.kind].name+'从烧杯 '+b.name+' 取 '+take.toFixed(0)+' mL 样品','','sys');
   toast(EQUIP_BY_ID[a.kind].name+'已取样 · '+take.toFixed(0)+' mL');
 }
+function useLongFunnel(a){
+  const b=state.beakers[state.selected];
+  if(!b){ toast('先选择一个烧杯'); return; }
+  if(b.broken){ toast('烧杯 '+b.name+' 已炸裂，先更换烧杯'); return; }
+  if(a.vol>0){
+    if(!a.reagentId){ toast('漏斗里的液体已失效，先倒空'); return; }
+    if(b.vol+10>MAX_VOL){ toast('烧杯 '+b.name+' 已接近满杯'); return; }
+    const r=REAGENT_BY_ID[a.reagentId];
+    const name=r?r.name:'液体';
+    addReagentTo(b.id,a.reagentId,10);
+    a.vol=0; a.reagentId=null; a.sample=null;
+    renderApparatus(); renderInfo();
+    toast('长颈漏斗向烧杯 '+b.name+' 加入 10 mL '+name);
+    return;
+  }
+  const r=state.active?REAGENT_BY_ID[state.active]:null;
+  if(!r || r.kind!=='liquid'){
+    toast('先在左侧试剂架点选一种液体，再点长颈漏斗');
+    return;
+  }
+  a.reagentId=r.id;
+  a.vol=10;
+  a.sample={label:r.name,color:hexToRgb(r.color||'#dcefff')};
+  renderApparatus(); renderInfo();
+  log(null,'长颈漏斗取 10 mL '+r.name,'','sys');
+  toast('长颈漏斗已取 10 mL '+r.name+' · 再点一次放入选中烧杯');
+}
 function toggleAppHeat(a){
   if(!isHeatableApp(a)){ toast('这个器材不能直接加热'); return; }
   a.heatManual=!a.heatManual;
@@ -3529,7 +3580,7 @@ function refreshAppVessel(a){
   el.dataset.heating=a.heating?'true':'false';
   el.dataset.boiling=a.boiling?'true':'false';
   /* 只更新液面与颜色，不整块重绘，避免每 280ms 打断水汽/气泡动画 */
-  const liq=el.querySelector('.tube-liq,.flask-liq,.conical-liq');
+  const liq=el.querySelector('.tube-liq,.flask-liq,.conical-liq,.three-liq,.sep-liq,.lf-liq');
   if(liq){
     const pct=a.vol>0?(a.kind==='tube'?Math.max(8,Math.min(72,a.vol*9)):Math.max(8,Math.min(72,a.vol*5))):0;
     liq.style.height=pct+'%';
@@ -3966,6 +4017,22 @@ function renderInfo(){
   const a=state.selectedApp?state.apparatus.find(function(x){ return x.uid===state.selectedApp; }):null;
   if(a){
     const def=EQUIP_BY_ID[a.kind]||{name:a.kind,en:'APPARATUS'};
+    if(a.kind==='longfunnel'){
+      $('infoWho').textContent='APPARATUS · '+def.en;
+      $('iVol').textContent=a.vol>0?volText(a.vol):'空漏斗';
+      $('iTemp').textContent='—';
+      $('iPh').textContent='—';
+      $('iState').textContent=describeApparatus(a);
+      const chips=[];
+      if(a.vol>0 && a.sample && a.sample.label) chips.push('<span class="chip">'+a.sample.label+'</span>');
+      if(a.parentUid) chips.push('<span class="chip">已组装</span>');
+      $('iChips').innerHTML=chips.join('');
+      const ctrl=['<button class="btn sample" type="button" data-app-act="funnel">'+(a.vol>0?'放入选中烧杯':'取液 10 mL')+'</button>'];
+      if(a.vol>0) ctrl.push('<button class="btn ghost" type="button" data-app-act="empty">倒空</button>');
+      const box=$('iControls');
+      if(box){ box.innerHTML=ctrl.join(''); box.classList.add('active'); }
+      return;
+    }
     $('infoWho').textContent='APPARATUS · '+def.en;
     $('iVol').textContent=a.kind==='gasjar'?(a.gas?((a.gas.amount*1000).toFixed(0)+' mmol 气体'):'空瓶'):(isVesselApp(a)?volText(a.vol):'—');
     $('iTemp').textContent=isHeatableApp(a)?(a.temp.toFixed(1)+' °C'):'—';
@@ -4193,6 +4260,7 @@ function init(){
     if(!a) return;
     if(act==='heat') toggleAppHeat(a);
     else if(act==='sample') sampleVessel(a, a.kind==='tube'?5:10);
+    else if(act==='funnel') useLongFunnel(a);
     else if(act==='empty') emptyVessel(a);
     else if(act==='emptygas'){
       a.gas=null;
