@@ -2364,11 +2364,8 @@ function initStage() {
     setSelected('beaker', hit.index);
   });
 
-  // double click beaker empties it
-  renderer.domElement.addEventListener('dblclick', ev => {
-    const hit = pick(ev);
-    if (hit && hit.type === 'beaker') { lab.empty(hit.index); renderActions(); }
-  });
+  // Double-click is intentionally not bound: adding a reagent with two quick
+  // clicks must not empty the beaker. Use the explicit 倒掉 / 清洗 buttons.
 
   // shelf drag / drop
   host.addEventListener('dragover', ev => { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; });
