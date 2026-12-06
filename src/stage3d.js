@@ -15,6 +15,7 @@ if (host) initStage();
 function initStage() {
   const lab = window.__lab;
   if (!lab) return;
+  const CLEAN_BENCH = true;
   const state = lab.state;
 
   const BENCH_W = 10.8;
@@ -451,10 +452,11 @@ function initStage() {
   tap.add(tapBase, tapStem, tapArm);
   sink.add(tap);
   bench.add(sink);
+  sink.visible = !CLEAN_BENCH;
 
   // decorative reagent bottles at the back of the bench
   const bottleColors = [0xd4a24a, 0x6aa9c9, 0x7fae86, 0xc77a62, 0x9a86c4];
-  for (let i = 0; i < bottleColors.length; i++) {
+  if (!CLEAN_BENCH) for (let i = 0; i < bottleColors.length; i++) {
     const bg = new THREE.Group();
     const bodyH = 0.58 + (i % 3) * 0.06;
     const body = cyl(0.17, 0.2, bodyH, 28, glassMat);
@@ -487,9 +489,11 @@ function initStage() {
   room.add(dressing);
 
   const safetyRed = new THREE.MeshPhysicalMaterial({ color: 0xb7372e, roughness: 0.34, metalness: 0.22, clearcoat: 0.55 });
+  const plasticBlue = new THREE.MeshPhysicalMaterial({ color: 0x3b91b5, roughness: 0.3, metalness: 0.05, clearcoat: 0.5 });
+
+  if (!CLEAN_BENCH) {
   const safetyYellow = new THREE.MeshStandardMaterial({ color: 0xd5a32d, roughness: 0.52, metalness: 0.12 });
   const plasticWhite = new THREE.MeshPhysicalMaterial({ color: 0xe8f0f3, roughness: 0.42, metalness: 0.02, clearcoat: 0.3 });
-  const plasticBlue = new THREE.MeshPhysicalMaterial({ color: 0x3b91b5, roughness: 0.3, metalness: 0.05, clearcoat: 0.5 });
   const cabinetDark = new THREE.MeshStandardMaterial({ color: 0x1a2933, roughness: 0.38, metalness: 0.38 });
   const pipeMat = new THREE.MeshStandardMaterial({ color: 0x5b7784, roughness: 0.3, metalness: 0.72 });
   const copperMat = new THREE.MeshStandardMaterial({ color: 0xa46b44, roughness: 0.3, metalness: 0.78 });
@@ -772,6 +776,7 @@ function initStage() {
   towelRoll.position.y = 0.62; towel.add(towelRoll);
   const towelBase = cyl(0.2, 0.22, 0.05, 24, metalMat); towelBase.position.y = 0.025; towel.add(towelBase);
   dressing.add(towel);
+  }
 
   // front technical plate and outlets on the bench
   const benchPlate = plate('BENCH 01', 1.18, 0.27, {

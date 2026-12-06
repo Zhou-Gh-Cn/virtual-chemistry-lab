@@ -2089,15 +2089,8 @@ function makeApp(kind,x,y,extra){
 }
 
 function defaultApparatus(){
-  return [
-    makeApp('lamp', 18, 88),
-    makeApp('stand', 86, 72),
-    makeApp('rack', 14, 72),
-    makeApp('rod', 32, 92),
-    makeApp('gasjar', 62, 92),
-    makeApp('flask', 40, 22),
-    makeApp('conical', 52, 18)
-  ];
+  // 默认保持空桌面：需要哪种器材，再从左侧「器材」栏拖出来。
+  return [];
 }
 
 function resetApparatus(){

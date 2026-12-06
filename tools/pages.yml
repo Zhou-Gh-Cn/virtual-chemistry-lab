@@ -1,0 +1,38 @@
+# Sync the multi-file lab site to gh-pages. Triggered by push to main.
+name: Sync site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Stage site
+        run: |
+          mkdir -p /tmp/site
+          cp index.html /tmp/site/
+          cp -R css /tmp/site/
+          cp -R js /tmp/site/
+          find /tmp/site -type f | sort
+
+      - name: Publish gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan gh-pages-sync
+          git rm -rf .
+          cp -R /tmp/site/. .
+          git add index.html css js
+          git commit -m "Publish virtual chemistry lab [skip ci]"
+          git push -f origin HEAD:gh-pages
