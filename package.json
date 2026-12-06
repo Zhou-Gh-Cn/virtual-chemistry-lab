@@ -5,7 +5,9 @@
   "type": "module",
   "description": "Real-time 3D virtual chemistry lab built with Three.js",
   "scripts": {
-    "build:3d": "node scripts/build-3d.mjs"
+    "build:3d": "node scripts/build-3d.mjs",
+    "build:web": "node scripts/build-web.mjs",
+    "build": "npm run build:3d && npm run build:web"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

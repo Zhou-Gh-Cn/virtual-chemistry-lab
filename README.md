@@ -46,15 +46,19 @@ web/
     responsive.css      窄屏布局
     theme.css           苹果风格视觉覆盖层
   js/
-    app.js              UI、化学引擎、任务与 2D 兜底
+    app.js              UI、化学引擎、任务与 2D 兜底（压缩混淆后的运行版）
     nb-reagents.js      NB 240 项试剂的紧凑编码模块（Proxy + 位标记 + 中文标识符）
-    stage3d.bundle.js   Three.js 场景运行时（构建产物）
+    stage3d.bundle.js   Three.js 场景运行时（压缩后的构建产物）
 src/
+  app.js                UI/化学引擎可读源码
+  nb-reagents.js        NB 试剂数据模块可读源码
+  css/*.css             CSS 分层源码
   stage3d.js            3D 场景源码
 scripts/
   build-3d.mjs          用 esbuild 重新打包 3D 场景
+  build-web.mjs         压缩混淆 app.js / nb-reagents.js / CSS
 tools/
-  make_nb_module.py     从 nb-reagents-raw.json 重新生成 nb-reagents.js
+  make_nb_module.py     从 nb-reagents-raw.json 重新生成 src/nb-reagents.js
 nb-reagents-raw.json    NB 创建页抓取的原始三类试剂清单
 ```
 
@@ -68,6 +72,16 @@ python -m http.server 8080
 ```
 
 桌面宽度大于 700px 时按住烧杯即可拖动；更窄的屏幕保留横向滑动查看三只烧杯。器材可直接拖动，靠近兼容器材时会自动吸附。
+
+## 构建运行层
+
+可读源码在 `src/`，运行版在 `web/`。修改 `src/app.js`、`src/nb-reagents.js` 或 `src/css/*.css` 后执行：
+
+```bash
+npm run build:web
+```
+
+`build-web.mjs` 会用 esbuild 压缩、混淆并输出到 `web/js` 与 `web/css`；3D 场景用 `npm run build:3d`，两者可用 `npm run build` 一次完成。
 
 ## 修改 3D 场景
 

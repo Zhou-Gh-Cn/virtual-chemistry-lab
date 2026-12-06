@@ -294,7 +294,7 @@ window.__NB_REAGENTS__=window[神];
 window.__NB_SPECIES__=种;
 }})();
 '''
-(root / "web" / "js" / "nb-reagents.js").write_text(js, encoding="utf-8")
+(root / "src" / "nb-reagents.js").write_text(js, encoding="utf-8")
 print("solid", len(raw["solid"]), "liquid", len(raw["liquid"]), "gas", len(raw["gas"]))
 print("js bytes", len(js.encode("utf-8")))
 print("sample", js[:500])
