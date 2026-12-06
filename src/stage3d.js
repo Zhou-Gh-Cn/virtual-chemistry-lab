@@ -990,6 +990,7 @@ function initStage() {
     g.add(breakFlash);
     const breakLight = new THREE.PointLight(0xff7a36, 0, 3.2);
     breakLight.position.y = 0.62;
+    breakLight.visible = false;
     g.add(breakLight);
 
     // A generic sediment layer keeps every new NB solid visible even when it
@@ -1420,6 +1421,7 @@ function initStage() {
       m.glassParts.forEach(part => { part.visible = !broken; });
       m.shards.visible = broken;
       m.breakFlash.visible = false;
+      m.breakLight.visible = broken;
       m.breakLight.intensity = 0;
       if (broken) {
         m.breakAtT = t;
