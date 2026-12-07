@@ -263,6 +263,7 @@
 
     function switchTab(name) {
       activeTab = name;
+      if (card) card.scrollTop = 0;
       for (let i = 0; i < advTabs.length; i++) {
         const b = advTabs[i];
         const on = b.dataset.advTab === name;
