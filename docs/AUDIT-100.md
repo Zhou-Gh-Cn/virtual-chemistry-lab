@@ -107,7 +107,7 @@
 | 77 | 构建 | `scripts/build.mjs` 的 `STATIC_JS` 没有 `thermo.js`，构建不会产出 | 已加入 `["thermo.js","app.js",...]` |
 | 78 | 构建 | `web/js/thermo.js` 不存在，页面引用会 404 | `npm run build` 已生成并纳入静态资源 |
 | 79 | 构建 | `web/index.html` 的 `thermo.js` 标签没有指纹 | `stampIndex()` 构建后补 `?v=` |
-| 80 | 构建 | Service Worker 缓存清单可能漏掉新脚本 | `writeServiceWorker()` 从 index 实际标签生成，已包含 thermo |
+| 80 | 构建 | Service Worker 缓存清单可能漏掉新脚本，页面文案变化也不会触发缓存更新 | `writeServiceWorker()` 从 index 实际标签生成，并把 index 内容摘要纳入缓存名；已包含 thermo |
 | 81 | 构建 | `VERSION`、package、Windows/Android 版本仍为 1.3.1 | 使用 `tools/release.py bump minor` 升级到 1.4.0 |
 | 82 | 构建 | `CHANGELOG.md` 没有 1.4.0 条目 | bump 时写入新条目，补充活度/混合热/潜热/量热 |
 | 83 | 构建 | README 仍写“不包含活度系数、混合热、相变潜热与精确量热” | 更新功能列表与模型边界说明 |
