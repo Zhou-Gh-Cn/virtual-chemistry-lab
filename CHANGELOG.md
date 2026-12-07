@@ -4,6 +4,25 @@
 
 日志按发布时间从新到旧排列；正式版本在前，开发阶段构建档案在文末。
 
+## [1.3.1] - 2026-12-07
+
+**全仓库重构：统一构建链路、降低运行时空耗、参数化平台打包；功能与 1.3.0 保持一致。**
+
+### 运行时
+
+- `app.js`：新增 DOM 缓存、烧杯 pH 结果缓存、试剂/器材卡片池与列表级事件委托；日志改为增量追加，器材状态用 `apparatusRev` 版本号驱动 3D 重建。
+- `advanced-lab.js`：缓存危害类型、标签页和 DOM 节点；热力学结果改为单次 HTML 写入，避免重复解析。
+- `stage3d.js`：场景索引与器材重建按版本号更新，气体/固体/沉淀键与标签按烧杯版本缓存，导管签名去掉每帧 `JSON.stringify`；修复 `plasticWhite` 作用域导致的器材模型重建中断。
+
+### 构建与发布
+
+- 新增 `scripts/build.mjs`：一次构建 3D、静态 JS、CSS、资源内容指纹和 Service Worker 缓存清单；`build-web.mjs` 保留为兼容入口。
+- 新增 `src/sw.template.js`，Service Worker 资源清单直接由 `index.html` 生成，避免页面与缓存脱节。
+- `tools/`：新增共享 `common.py`、`offline_builder.py`、`package-pwa.py`、`checksums.py`；版本号统一读取 `VERSION`，离线包不再硬编码版本。
+- `release.py` 增加资源指纹、版本号、缓存清单一致性检查；支持 `check --quiet`。
+- 新增参数化 `build-windows.ps1`、`build-android.ps1`、`build-all.ps1`；Electron 主进程与 Android WebView 壳同步重构。
+- 四端包重建为 v1.3.1；Android `versionCode` 14，PWA 缓存 `virtual-chemistry-lab-v131-98c8a89b`。
+
 ## [1.3.0] - 2026-12-06
 
 **滴定曲线、热力学/动力学与危险试剂门禁；试剂库扩至 458 张。**

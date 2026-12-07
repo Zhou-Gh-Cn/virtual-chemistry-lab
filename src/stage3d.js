@@ -738,10 +738,10 @@ function initStage(profile) {
 
   const safetyRed = new THREE.MeshPhysicalMaterial({ color: 0xb7372e, roughness: 0.34, metalness: 0.22, clearcoat: 0.55 });
   const plasticBlue = new THREE.MeshPhysicalMaterial({ color: 0x3b91b5, roughness: 0.3, metalness: 0.05, clearcoat: 0.5 });
+  const plasticWhite = new THREE.MeshPhysicalMaterial({ color: 0xe8f0f3, roughness: 0.42, metalness: 0.02, clearcoat: 0.3 });
 
   if (!CLEAN_BENCH) {
   const safetyYellow = new THREE.MeshStandardMaterial({ color: 0xd5a32d, roughness: 0.52, metalness: 0.12 });
-  const plasticWhite = new THREE.MeshPhysicalMaterial({ color: 0xe8f0f3, roughness: 0.42, metalness: 0.02, clearcoat: 0.3 });
   const cabinetDark = new THREE.MeshStandardMaterial({ color: 0x1a2933, roughness: 0.38, metalness: 0.38 });
   const pipeMat = new THREE.MeshStandardMaterial({ color: 0x5b7784, roughness: 0.3, metalness: 0.72 });
   const copperMat = new THREE.MeshStandardMaterial({ color: 0xa46b44, roughness: 0.3, metalness: 0.78 });
@@ -1836,10 +1836,20 @@ function initStage(profile) {
   }
 
   function updateDelivery(force) {
-    const tubes = state.apparatus.filter(a => a.kind === 'delivery');
+    const tubes = [];
+    for (let i = 0; i < state.apparatus.length; i++) {
+      const a = state.apparatus[i];
+      if (a.kind === 'delivery') tubes.push(a);
+    }
     const benchSig = state.beakers.map(b => b.deskX + ',' + b.deskY + ',' + (b.supportUid || '')).join(';');
     const appSig = state.apparatus.map(a => a.uid + ',' + a.x + ',' + a.y).join(';');
-    const sig = tubes.map(t => t.uid + ':' + (t.tubeA || '') + ':' + (t.tubeB || '') + ':' + t.x + ':' + t.y + ':' + JSON.stringify(t.freeA || null) + ':' + JSON.stringify(t.freeB || null) + ':' + (t.flowing ? 1 : 0) + ':' + (t.burning ? 1 : 0) + ':' + (t.burnGas || '')).join('|') + '|' + benchSig + '|' + appSig;
+    let sig = benchSig + '|' + appSig;
+    for (let i = 0; i < tubes.length; i++) {
+      const t = tubes[i];
+      const fa = t.freeA ? (t.freeA.x + ',' + t.freeA.y) : '-';
+      const fb = t.freeB ? (t.freeB.x + ',' + t.freeB.y) : '-';
+      sig += '|' + t.uid + ':' + (t.tubeA || '') + ':' + (t.tubeB || '') + ':' + t.x + ':' + t.y + ':' + fa + ':' + fb + ':' + (t.flowing ? 1 : 0) + ':' + (t.burning ? 1 : 0) + ':' + (t.burnGas || '');
+    }
     if (!force && sig === lastTubeSig) return;
     lastTubeSig = sig;
     deliveryGroup.clear();
@@ -1943,12 +1953,32 @@ function initStage(profile) {
   const tmpColor = new THREE.Color();
   const liquidBlue = new THREE.Color(0x2fc3dd);
   const whiteColor = new THREE.Color(0xffffff);
+  const METALS = new Set(['Fe', 'Zn', 'Mg', 'Cu', 'Ag', 'Al']);
+  const SOLID_PALETTE = { Fe: 0x8e99a4, Zn: 0xaeb8c2, Mg: 0xd6dfe6, Cu: 0xb96a3f, Ag: 0xd8dde2, Al: 0xc8d0d6, Na: 0xd8dde3, CaCO3: 0xd9dde2, CuO: 0x3a3a42, MnO2: 0x332f2c };
+  const PRECIP_PALETTE = {
+    CaCO3: 0xf2f4f5, AgCl: 0xf7f7f7, BaSO4: 0xf4f4f4,
+    'Cu(OH)2': 0x2f8fd0, 'Fe(OH)3': 0x9a4a2f, Fe2O3: 0x9a4a2f,
+    Cu: 0xb96a3f, CuCO3: 0x55a68e, BaCO3: 0xf4f4f4,
+    MgOH2: 0xffffff, Ag2O: 0x6b5546
+  };
+  const extraBySolid = new Map();
+  (window.__EXTRA_REAGENTS__ || []).forEach(r => {
+    if (r.solid && !extraBySolid.has(r.solid)) extraBySolid.set(r.solid, r);
+  });
+  let appIndex = new Map();
+  let supportedUids = new Set();
+  function setLabelHTML(m, key, html) {
+    if (m.labelKey !== key) {
+      m.labelKey = key;
+      m.label.el.innerHTML = html;
+    }
+  }
   function updateBeakerModel(m, b, t) {
     const g = m.group;
     let wx = mapX(b.deskX), wz = mapZ(b.deskY), targetY = TOP_Y;
     if (b.supportUid) {
-      const stand = state.apparatus.find(x => x.uid === b.supportUid && x.kind === 'stand');
-      if (stand) {
+      const stand = appIndex.get(b.supportUid);
+      if (stand && stand.kind === 'stand') {
         wx = mapX(stand.x); wz = mapZ(stand.y);
         targetY = TOP_Y + 0.999;
         b.deskX = stand.x; b.deskY = stand.y;
@@ -2005,7 +2035,7 @@ function initStage(profile) {
         m.breakFlash.material.opacity = (1 - flashAge) * 0.78;
       }
       m.breakLight.intensity = Math.max(0, 1 - age / 0.58) * 7.5;
-      m.label.el.innerHTML = '烧杯 <b>' + b.name + '</b> · <b>已炸裂</b>';
+      setLabelHTML(m, b.name + '|broken', '烧杯 <b>' + b.name + '</b> · <b>已炸裂</b>');
       m.label.el.classList.toggle('selected', state.selected === b.id);
       return;
     }
@@ -2046,10 +2076,19 @@ function initStage(profile) {
 
     // Gas phase: a tinted, slow-moving haze in the headspace plus a few
     // suspended motes. It deliberately sits behind the glass highlight.
-    const gasKeys = Object.keys(b.gas || {}).filter(k => b.gas[k] > 1e-5);
+    if (m.rev !== b.rev) {
+      m.rev = b.rev;
+      m.gasKeys = Object.keys(b.gas || {}).filter(k => b.gas[k] > 1e-5);
+      m.solidKeys = Object.keys(b.solids || {}).filter(k => b.solids[k] > 1e-4);
+      m.precipKeys = Object.keys(b.precip || {}).filter(k => k !== 'Ag' && b.precip[k] > 1e-4);
+    }
+    const gasKeys = m.gasKeys || [];
     let gasTotal = 0;
     let gasMain = '';
-    gasKeys.forEach(k => { if (b.gas[k] > gasTotal) { gasTotal = b.gas[k]; gasMain = k; } });
+    for (let k = 0; k < gasKeys.length; k++) {
+      const key = gasKeys[k];
+      if (b.gas[key] > gasTotal) { gasTotal = b.gas[key]; gasMain = key; }
+    }
     const showGas = gasKeys.length > 0 && b.vol > 0.25;
     m.gasHaze.visible = showGas;
     m.gasMotes.visible = showGas;
@@ -2098,30 +2137,27 @@ function initStage(profile) {
       m.mirrorBottom.visible = !!b.mirror;
     }
 
-    const solidKeys = Object.keys(b.solids || {}).filter(k => b.solids[k] > 1e-4);
-    const solidSig = solidKeys.map(k => k + ':' + (+b.solids[k]).toFixed(4)).join('|');
+    const solidKeys = m.solidKeys || [];
+    const solidSig = solidKeys.length + ':' + (b.rev || 0);
     if (m.solidSig !== solidSig) {
       m.solidSig = solidSig;
-      const palette = { Fe: 0x8e99a4, Zn: 0xaeb8c2, Mg: 0xd6dfe6, Cu: 0xb96a3f, Ag: 0xd8dde2, Al: 0xc8d0d6, Na: 0xd8dde3, CaCO3: 0xd9dde2, CuO: 0x3a3a42, MnO2: 0x332f2c };
-      const metals = new Set(['Fe', 'Zn', 'Mg', 'Cu', 'Ag', 'Al']);
-      const extraCatalog = window.__EXTRA_REAGENTS__ || [];
       const visibleBits = Math.min(Q.solidBits, Math.max(4, solidKeys.length * 4));
       let mainSolid = '';
       let mainAmt = 0;
       solidKeys.forEach(k => { if (b.solids[k] > mainAmt) { mainAmt = b.solids[k]; mainSolid = k; } });
-      const mainRec = extraCatalog.find(r => r.solid === mainSolid);
-      const mainColor = palette[mainSolid] || (mainRec && mainRec.color ? new THREE.Color(mainRec.color).getHex() : 0xd6c69a);
+      const mainRec = extraBySolid.get(mainSolid);
+      const mainColor = SOLID_PALETTE[mainSolid] || (mainRec && mainRec.color ? new THREE.Color(mainRec.color).getHex() : 0xd6c69a);
       m.sedimentBed.visible = solidKeys.length > 0;
       m.sedimentBed.material.color.setHex(mainColor);
-      m.sedimentBed.material.roughness = metals.has(mainSolid) ? 0.34 : 0.8;
-      m.sedimentBed.material.metalness = metals.has(mainSolid) ? 0.58 : 0.04;
+      m.sedimentBed.material.roughness = METALS.has(mainSolid) ? 0.34 : 0.8;
+      m.sedimentBed.material.metalness = METALS.has(mainSolid) ? 0.58 : 0.04;
       m.solidBits.forEach((bit, k) => {
         bit.visible = k < visibleBits;
         if (!bit.visible) return;
         const key = solidKeys[k % solidKeys.length];
-        const rec = extraCatalog.find(r => r.solid === key);
-        const isMetal = metals.has(key);
-        bit.material.color.setHex(palette[key] || (rec && rec.color ? new THREE.Color(rec.color).getHex() : 0xd6c69a));
+        const rec = extraBySolid.get(key);
+        const isMetal = METALS.has(key);
+        bit.material.color.setHex(SOLID_PALETTE[key] || (rec && rec.color ? new THREE.Color(rec.color).getHex() : 0xd6c69a));
         bit.material.metalness = isMetal ? 0.58 : 0.03;
         bit.material.roughness = isMetal ? 0.34 : 0.76;
         const ang = k * 2.399;
@@ -2132,7 +2168,7 @@ function initStage(profile) {
     }
 
     if (m.precipLayer) {
-      const precipKeys = Object.keys(b.precip || {}).filter(k => k !== 'Ag' && b.precip[k] > 1e-4);
+      const precipKeys = m.precipKeys || [];
       let pTot = 0;
       let pKey = '';
       precipKeys.forEach(k => {
@@ -2142,13 +2178,7 @@ function initStage(profile) {
       m.precipMound.visible = pTot > 1e-4;
       m.precipSpecks.visible = pTot > 1e-4;
       if (m.precipLayer.visible) {
-        const precipPalette = {
-          CaCO3: 0xf2f4f5, AgCl: 0xf7f7f7, BaSO4: 0xf4f4f4,
-          'Cu(OH)2': 0x2f8fd0, 'Fe(OH)3': 0x9a4a2f, Fe2O3: 0x9a4a2f,
-          Cu: 0xb96a3f, CuCO3: 0x55a68e, BaCO3: 0xf4f4f4,
-          MgOH2: 0xffffff, Ag2O: 0x6b5546
-        };
-        const tint = precipPalette[pKey] || 0xf0f2f3;
+        const tint = PRECIP_PALETTE[pKey] || 0xf0f2f3;
         m.precipLayer.material.color.setHex(tint);
         m.precipLayer.material.opacity = 0.56;
         const ph = Math.min(0.26, 0.025 + pTot * 5.5);
@@ -2167,7 +2197,8 @@ function initStage(profile) {
       }
     }
 
-    m.label.el.innerHTML = '烧杯 <b>' + b.name + '</b> · ' + Math.round(b.vol) + ' mL' + (b.temp > 30 ? ' · <b>' + Math.round(b.temp) + '°C</b>' : '') + (b.supportUid ? ' · <b>铁架台</b>' : '') + (b.mirror ? ' · <b>银镜</b>' : '');
+    const labelKey = b.name + '|' + Math.round(b.vol) + '|' + (b.temp > 30 ? Math.round(b.temp) : '') + '|' + (b.supportUid || '') + '|' + (b.mirror ? 1 : 0);
+    setLabelHTML(m, labelKey, '烧杯 <b>' + b.name + '</b> · ' + Math.round(b.vol) + ' mL' + (b.temp > 30 ? ' · <b>' + Math.round(b.temp) + '°C</b>' : '') + (b.supportUid ? ' · <b>铁架台</b>' : '') + (b.mirror ? ' · <b>银镜</b>' : ''));
     m.label.el.classList.toggle('selected', state.selected === b.id);
   }
 
@@ -2176,11 +2207,11 @@ function initStage(profile) {
     let ay = TOP_Y;
     let px = a.x, py = a.y;
     if (a.kind === 'lamp' && a.parentUid) {
-      const parent = state.apparatus.find(x => x.uid === a.parentUid);
+      const parent = appIndex.get(a.parentUid);
       if (parent && parent.kind === 'stand') ay = TOP_Y + 0.11;
     }
     if (a.kind === 'stopper' && a.parentUid) {
-      const parent = state.apparatus.find(x => x.uid === a.parentUid);
+      const parent = appIndex.get(a.parentUid);
       const tops = { tube: 1.16, flask: 1.3, conical: 1.4, three: 1.2, gasjar: 1.29 };
       if (parent && tops[parent.kind] != null) {
         ay = TOP_Y + tops[parent.kind];
@@ -2193,8 +2224,8 @@ function initStage(profile) {
       const lit = !!a.lit;
       let covered = false;
       if (a.parentUid) {
-        const parent = state.apparatus.find(x => x.uid === a.parentUid);
-        covered = !!parent && parent.kind === 'stand' && state.beakers.some(b => b.supportUid === parent.uid);
+        const parent = appIndex.get(a.parentUid);
+        covered = !!parent && parent.kind === 'stand' && supportedUids.has(parent.uid);
       }
       g.userData.flame.visible = lit && !covered;
       g.userData.core.visible = lit && !covered;
@@ -2211,7 +2242,7 @@ function initStage(profile) {
       g.userData.matchLight.intensity = lit ? 1.1 + Math.sin(t * 19) * 0.35 : 0;
     }
     if (a.kind === 'stand' && g.userData.ring) {
-      const occupied = state.beakers.some(b => b.supportUid === a.uid);
+      const occupied = supportedUids.has(a.uid);
       if (g.userData.supportPad) g.userData.supportPad.visible = occupied;
       const heated = occupied && state.apparatus.some(x => x.kind === 'lamp' && x.lit && x.parentUid === a.uid);
       if (g.userData.supportPad) {
@@ -2251,22 +2282,50 @@ function initStage(profile) {
       }
     }
     if (a.kind === 'trough' && g.userData.water) g.userData.water.visible = a.water !== false;
-    m.label.el.innerHTML = (m.def ? m.def.name : a.kind) + (a.temp > 30 ? ' <b>' + Math.round(a.temp) + '°C</b>' : '');
-    if (a.kind === 'stand') m.label.el.style.display = state.beakers.some(b => b.supportUid === a.uid) ? 'none' : '';
+    const appName = m.def ? m.def.name : a.kind;
+    setLabelHTML(m, appName + '|' + (a.temp > 30 ? Math.round(a.temp) : ''), appName + (a.temp > 30 ? ' <b>' + Math.round(a.temp) + '°C</b>' : ''));
+    if (a.kind === 'stand') m.label.el.style.display = supportedUids.has(a.uid) ? 'none' : '';
     m.label.el.classList.toggle('selected', state.selectedApp === a.uid);
   }
 
+  let sceneIndexRev = -1;
+  let sceneSupportSig = '';
+  function refreshSceneIndex(force) {
+    let supportSig = '';
+    for (let i = 0; i < state.beakers.length; i++) {
+      const b = state.beakers[i];
+      if (b.supportUid) supportSig += b.id + ':' + b.supportUid + ';';
+    }
+    const rev = state.apparatusRev == null ? -1 : state.apparatusRev;
+    if (!force && rev === sceneIndexRev && supportSig === sceneSupportSig) return;
+    sceneIndexRev = rev;
+    sceneSupportSig = supportSig;
+    appIndex.clear();
+    supportedUids.clear();
+    for (let i = 0; i < state.apparatus.length; i++) {
+      const a = state.apparatus[i];
+      appIndex.set(a.uid, a);
+    }
+    for (let i = 0; i < state.beakers.length; i++) {
+      const b = state.beakers[i];
+      if (b.supportUid) supportedUids.add(b.supportUid);
+    }
+  }
+
   function syncApps() {
-    const sig = state.apparatus.map(a => a.uid + ':' + a.kind).join('|');
+    const sig = state.apparatusRev != null
+      ? 'r' + state.apparatusRev
+      : state.apparatus.map(a => a.uid + ':' + a.kind).join('|');
     if (sig !== appSig) {
       appSig = sig;
       rebuildApps();
     }
-    state.apparatus.forEach(a => {
-      if (a.kind === 'delivery') return;
+    for (let i = 0; i < state.apparatus.length; i++) {
+      const a = state.apparatus[i];
+      if (a.kind === 'delivery') continue;
       const m = appModels.get(a.uid);
       if (m) updateAppModel(m, a, performance.now() / 1000);
-    });
+    }
     updateDelivery();
   }
 
@@ -2838,12 +2897,14 @@ function initStage(profile) {
     const dt = Math.min(0.05, (now - lastT) / 1000);
     lastT = now;
     const t = now / 1000;
-    state.beakers.forEach((b, i) => {
+    refreshSceneIndex();
+    for (let i = 0; i < state.beakers.length; i++) {
+      const b = state.beakers[i];
       if (beakerModels[i]) {
         updateBeakerModel(beakerModels[i], b, t);
         applyWobble(beakerModels[i], dt, t);
       }
-    });
+    }
     syncApps();
     appModels.forEach(m => applyWobble(m, dt, t));
     deliveryFlames.forEach(f => {

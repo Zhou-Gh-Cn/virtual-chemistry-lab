@@ -6,7 +6,15 @@
     if (!lab) { setTimeout(boot, 80); return; }
     const state = lab.state;
     const R = 8.314;
-    const $ = id => document.getElementById(id);
+    const DOM_CACHE = new Map();
+    const $ = id => {
+      const cached = DOM_CACHE.get(id);
+      if (cached && cached.isConnected) return cached;
+      const el = document.getElementById(id);
+      if (el) DOM_CACHE.set(id, el);
+      else DOM_CACHE.delete(id);
+      return el;
+    };
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const number = (v, fallback) => Number.isFinite(+v) ? +v : fallback;
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -75,8 +83,10 @@
     const corrosiveNames = /^(稀盐酸|浓盐酸|稀硫酸|浓硫酸|稀硝酸|浓硝酸|高氯酸|氢溴酸|氢碘酸|氢氟酸|铬酸溶液|氢氧化|氨水|硫化铵|硫氢化钠|次氯酸)/;
     const toxicGasNames = /(氯气|氟气|硫化氢|二氧化硫|二氧化氮|一氧化氮|磷化氢|硅烷|光气|氰化氢|氨气)/;
 
+    const HAZARD_CACHE = new Map();
     function hazardFor(r) {
       if (!r) return [];
+      if (HAZARD_CACHE.has(r.id)) return HAZARD_CACHE.get(r.id);
       const n = r.name || '';
       const out = [];
       if (corrosiveNames.test(n)) out.push('corrosive');
@@ -85,7 +95,9 @@
       if (oxidizerNames.test(n)) out.push('oxidizer');
       if (r.kind === 'gas') out.push('gas');
       if (r.kind === 'gas' && toxicGasNames.test(n)) out.push('toxic');
-      return Array.from(new Set(out));
+      const types = Array.from(new Set(out));
+      HAZARD_CACHE.set(r.id, types);
+      return types;
     }
 
     function requiredFor(types) {
@@ -205,6 +217,8 @@
     let activeTab = 'titration';
     let titTimer = null;
     let thermoTimer = null;
+    const advTabs = Array.from(shell.querySelectorAll('.adv-tab'));
+    const advPanels = Array.from(shell.querySelectorAll('.adv-panel'));
 
     function showToast(msg) {
       toast.textContent = msg;
@@ -215,12 +229,15 @@
 
     function switchTab(name) {
       activeTab = name;
-      shell.querySelectorAll('.adv-tab').forEach(b => {
+      for (let i = 0; i < advTabs.length; i++) {
+        const b = advTabs[i];
         const on = b.dataset.advTab === name;
         b.classList.toggle('on', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      shell.querySelectorAll('.adv-panel').forEach(p => p.classList.toggle('on', p.dataset.advPanel === name));
+      }
+      for (let i = 0; i < advPanels.length; i++) {
+        advPanels[i].classList.toggle('on', advPanels[i].dataset.advPanel === name);
+      }
       if (name === 'titration') requestAnimationFrame(drawTitration);
       if (name === 'thermo') requestAnimationFrame(drawThermo);
       if (name === 'safety') renderSafety();
@@ -253,7 +270,7 @@
     $('advClose').addEventListener('click', closeModal);
     shell.addEventListener('click', e => { if (e.target === shell) closeModal(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('on')) closeModal(); });
-    shell.querySelectorAll('.adv-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.advTab)));
+    advTabs.forEach(b => b.addEventListener('click', () => switchTab(b.dataset.advTab)));
 
     // ---------- titration ----------
     const tit = {system:'wa_sb', v0:25, c0:0.1, ct:0.1, step:0.5, va:0, curve:[], eq:25, maxV:50};
@@ -515,8 +532,7 @@
     function renderThermo() {
       const m = getThermoModel();
       $('advThermoTempOut').textContent = m.temp.toFixed(0) + ' °C';
-      $('advThDH').textContent = (m.t.dH > 0 ? '+' : '') + m.t.dH.toFixed(1);
-      $('advThDH').innerHTML += ' <small>kJ/mol</small>';
+      $('advThDH').innerHTML = (m.t.dH > 0 ? '+' : '') + m.t.dH.toFixed(1) + ' <small>kJ/mol</small>';
       $('advThDS').innerHTML = (m.t.dS > 0 ? '+' : '') + m.t.dS.toFixed(0) + ' <small>J/mol·K</small>';
       $('advThDG').innerHTML = (m.dG > 0 ? '+' : '') + m.dG.toFixed(1) + ' <small>kJ/mol</small>';
       $('advThK').textContent = fmtK(m.K);

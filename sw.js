@@ -1,24 +1,25 @@
-const CACHE = 'virtual-chemistry-lab-v17';
+/* 由 scripts/build.mjs 生成；请修改 src/sw.template.js。 */
+const CACHE = 'virtual-chemistry-lab-v131-98c8a89b';
 const ASSETS = [
-  './index.html',
-  './manifest.webmanifest',
-  './css/base.css?v=7',
-  './css/layout.css?v=7',
-  './css/shelf.css?v=8',
-  './css/bench.css?v=7',
-  './css/panels.css?v=7',
-  './css/responsive.css?v=8',
-  './css/theme.css?v=21',
-  './css/advanced.css?v=1',
-  './js/reagent-catalog.js?v=2',
-  './js/app.js?v=27',
-  './js/advanced-lab.js?v=1',
-  './js/stage3d.bundle.js?v=15',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-192.png',
-  './icons/icon-maskable-512.png',
-  './icons/icon-180.png'
+  "./index.html",
+  "./manifest.webmanifest",
+  "./css/base.css?v=b9805b9b",
+  "./css/layout.css?v=78b20ecb",
+  "./css/shelf.css?v=69e700c3",
+  "./css/bench.css?v=81068028",
+  "./css/panels.css?v=1598bb1d",
+  "./css/responsive.css?v=f6b7be64",
+  "./css/theme.css?v=a7f6b496",
+  "./css/advanced.css?v=f9b74ec5",
+  "./js/stage3d.bundle.js?v=6e8c70a3",
+  "./js/reagent-catalog.js?v=2bce13ee",
+  "./js/app.js?v=a4d7fb6d",
+  "./js/advanced-lab.js?v=8d1a5520",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-192.png",
+  "./icons/icon-maskable-512.png",
+  "./icons/icon-180.png"
 ];
 
 self.addEventListener('install', event => {
@@ -43,9 +44,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match('./index.html'))
-    );
+    event.respondWith(fetch(event.request).catch(() => caches.match('./index.html')));
     return;
   }
 
@@ -53,15 +52,12 @@ self.addEventListener('fetch', event => {
     caches.match(event.request).then(hit => {
       if (hit) return hit;
       return fetch(event.request).then(response => {
-        const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
+        if (response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
+        }
         return response;
       });
     })
   );
 });
-
-
-
-
-

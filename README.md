@@ -2,7 +2,7 @@
 
 面向初中化学教学的多文件 3D 实验台：在暗色实验台上自由摆放烧杯和器材，加入试剂后实时观察颜色、气泡、沉淀、温度与 pH 变化。
 
-> 当前版本：**v1.3.0** ｜ [网页版](https://zhou-gh-cn.github.io/virtual-chemistry-lab/) ｜ [Windows / Android / PWA / 离线包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.3.0)
+> 当前版本：**v1.3.1** ｜ [网页版](https://zhou-gh-cn.github.io/virtual-chemistry-lab/) ｜ [Windows / Android / PWA / 离线包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.3.1)
 
 运行版位于 `web/index.html`；根目录的 `虚拟化学实验室.html` 是旧单文件备份，不再作为主入口。
 
@@ -67,15 +67,17 @@ web/
     reagent-catalog.js 扩展试剂目录的紧凑编码模块（Proxy + 位标记）
     advanced-lab.js     滴定曲线、热力学/动力学与危险试剂门禁（构建产物）
     stage3d.bundle.js   Three.js 场景运行时（压缩后的构建产物）
+scripts/
+  build.mjs             统一构建：3D、静态 JS、CSS、资源指纹与 Service Worker
+  build-3d.mjs          仅重建 3D bundle（保留给单场景调试）
+  build-web.mjs         兼容旧命令，内部转调 build.mjs
 src/
   app.js                UI/化学引擎可读源码
   reagent-catalog.js    扩展试剂目录可读源码
   advanced-lab.js       高级实验可读源码
-  css/*.css             CSS 分层源码
   stage3d.js            3D 场景源码
-scripts/
-  build-3d.mjs          用 esbuild 重新打包 3D 场景
-  build-web.mjs         压缩混淆 app.js / reagent-catalog.js / advanced-lab.js / CSS
+  sw.template.js        Service Worker 模板（构建时注入缓存清单）
+  css/*.css             CSS 分层源码
 COPYRIGHT_AUDIT.md      版权、教材对齐与扩展试剂来源说明
 THIRD_PARTY_NOTICES.md  第三方组件许可证
 ```
@@ -96,10 +98,10 @@ python -m http.server 8080
 可读源码在 `src/`，运行版在 `web/`。修改 `src/app.js`、`src/reagent-catalog.js` 或 `src/css/*.css` 后执行：
 
 ```bash
-npm run build:web
+npm run build
 ```
 
-`build-web.mjs` 会用 esbuild 压缩、混淆并输出到 `web/js` 与 `web/css`；3D 场景用 `npm run build:3d`，两者可用 `npm run build` 一次完成。
+`scripts/build.mjs` 会用 esbuild 压缩、混淆并输出到 `web/js` 与 `web/css`，同时重建 3D bundle、为资源写入内容指纹，并根据 `index.html` 重新生成 `web/sw.js` 缓存清单。旧的 `npm run build:web` 仍可用，但内部已转调统一构建；只调 3D 时可用 `npm run build:3d`。
 
 ## 修改 3D 场景
 
@@ -108,7 +110,16 @@ npm install
 npm run build:3d
 ```
 
-构建脚本会把 `src/stage3d.js` 打包到 `web/js/stage3d.bundle.js`。只改 UI/化学逻辑时编辑 `src/app.js` 和 `src/css/*.css`，再执行 `npm run build:web`；不要直接改 `web/` 下的压缩产物。
+构建脚本会把 `src/stage3d.js` 打包到 `web/js/stage3d.bundle.js`。只改 UI/化学逻辑时编辑 `src/app.js` 和 `src/css/*.css`，再执行 `npm run build`；不要直接改 `web/` 下的压缩产物。
+
+## 打包四端
+
+```powershell
+# Windows 免安装版 + Android APK + PWA + 离线版 + 校验和
+.\release\_build\build-all.ps1
+```
+
+也可以按需执行 `build-windows.ps1`、`build-android.ps1`、`python tools\build-offline.py`、`python tools\package-pwa.py`。版本号统一来自 `VERSION`，升级用 `python tools\release.py bump patch --note "..."`。
 
 ## 模拟范围
 

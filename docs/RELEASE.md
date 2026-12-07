@@ -24,27 +24,45 @@
 
    `patch` 用于修复，`minor` 用于新增功能，`major` 用于不兼容变更。脚本会同步：
 
-   - `VERSION`、根 `package.json`
+   - `VERSION`、根 `package.json` / `package-lock.json`
    - `web/index.html` 的版本徽标和 `app-version`
-   - `web/sw.js` 的 Service Worker 缓存号
    - Android `versionCode` / `versionName`
-   - Windows Electron `package.json`
+   - Windows Electron `package.json` / `package-lock.json`
    - README 当前版本与 Release 链接
+
+   Service Worker 缓存号与静态资源指纹由 `scripts/build.mjs` 在构建时生成，不需要手工递增。
 
 4. **重新构建四种安装包**
 
-   参考仓库根目录 `README.md` 的构建章节；最低要求是四种产物全部来自同一份 `web/`：
+   推荐一条命令完成 Web、离线版、PWA、Windows、Android 与校验和：
 
-   - `release/虚拟化学实验室-Windows桌面版.zip`
-   - `release/虚拟化学实验室-Android.apk`
-   - `release/虚拟化学实验室-PWA.zip`
-   - `release/虚拟化学实验室-离线版.html`
+   ```powershell
+   .\release\_build\build-all.ps1
+   ```
+
+   也可以按需执行：
+
+   ```powershell
+   npm run build
+   python tools\build-offline.py
+   python tools\package-pwa.py
+   .\release\_build\build-windows.ps1
+   .\release\_build\build-android.ps1
+   python tools\checksums.py
+   ```
+
+   最低要求是四种产物全部来自同一份 `web/`：
+
+   - `release/VirtualChemistryLab-Windows-vX.Y.Z.zip`
+   - `release/VirtualChemistryLab-Android-vX.Y.Z.apk`
+   - `release/VirtualChemistryLab-PWA-vX.Y.Z.zip`
+   - `release/VirtualChemistryLab-Offline-vX.Y.Z.html`
 
    构建后检查每个包内的版本号和 `web/js/app.js` 是否一致。
 
 5. **生成安装说明与校验值**
 
-   更新 `release/README-四种应用包.txt` 的版本、Android `versionCode` 和本次修复说明；重新生成 `release/SHA256.txt` / `SHA256.json`。
+   更新 `release/README-四种应用包.txt` 的版本、Android `versionCode` 和本次修复说明；`python tools/checksums.py` 会重新生成 `release/SHA256.txt` / `SHA256.json`。
 
 6. **校验**
 
@@ -60,8 +78,10 @@
 
 7. **提交并发布**
 
+   GitHub 仓库把静态站点放在根目录；本地项目的 `web/` 目录在提交前同步为仓库根目录的 `index.html`、`css/`、`js/`、`sw.js`：
+
    ```powershell
-   git add VERSION CHANGELOG.md README.md package.json web tools .github
+   git add VERSION CHANGELOG.md README.md package.json package-lock.json index.html css js src scripts sw.js tools .github
    git commit -m "Release vX.Y.Z: ..."
    git push origin main
    ```

@@ -10,7 +10,16 @@ const CW = 200, CH = 240;
 const BX = 28, BW = 144, BT = 44, BB = 206, BR = 16;
 const IX = BX + 6, IW = BW - 12, IT = BT + 8, IB = BB - 6;
 
-const $ = id => document.getElementById(id);
+/* DOM lookups are hot in the 60 fps path; keep connected nodes cached. */
+const DOM_CACHE = new Map();
+function $(id){
+  const cached=DOM_CACHE.get(id);
+  if(cached && cached.isConnected) return cached;
+  const el=document.getElementById(id);
+  if(el) DOM_CACHE.set(id,el);
+  else DOM_CACHE.delete(id);
+  return el;
+}
 
 /* ============================================================
    化学数据层：物种、试剂、反应模板
@@ -724,14 +733,14 @@ function makeBeaker(i){
   return {
     id:i, name:['A','B','C'][i],
     deskX:home.x, deskY:home.y,
-    vol:0, aq:{}, solids:{}, precip:{}, gas:{}, water:false,
+    vol:0, aq:{}, solids:{}, precip:{}, gas:{}, water:false, rev:0,
     ind:{litmus:0, phenol:0, starch:0},
     temp:25, heatKJ:0, heating:false, heatManual:false, heatLamp:false,
     fizz:0, spawnAcc:0, amp:0, bubbles:[], splashes:[], solidPos:{},
     surfY:206, history:new Set(), seen:new Set(),
     steam:false, crystals:0, evapDone:false, lastVolUI:0,
     broken:false, breakAt:0, breakFlash:0, breakShards:null, dryHeat:0,
-    mirror:false, odor:'', lastRx:0,
+    mirror:false, odor:'', lastRx:0, _phRev:-1, _phVol:-1, _ph:7,
     vis:{color:[185,225,240], alpha:0, targetColor:[185,225,240], targetAlpha:0},
     dpr:1, ctx:null, canvas:null, card:null
   };
@@ -742,7 +751,7 @@ const state = {
   tasks:Object.fromEntries(TASKS.map(t=>[t.id,false])),
   log:[], doseScale:1, shelfCat:'全部', shelfQ:'',
   shelfTab:'reagent', equipCat:'全部', equipQ:'', activeEquip:null, selectedApp:null,
-  apparatus:[], appSeq:0, tubeDrag:null, tubeHover:null, pourFrom:null,
+  apparatus:[], apparatusRev:0, appSeq:0, tubeDrag:null, tubeHover:null, pourFrom:null,
   gasFlowSeen:false, usedDropper:false,
   templateCat:'全部', templateQ:'', templateApplying:false
 };
@@ -766,12 +775,14 @@ function phaseTake(b,id,ph,a){
   else if(ph==='p') decM(b.precip,id,a);
   else if(ph==='g') decM(b.gas,id,a);
   else decM(b.aq,id,a);
+  b.rev++;
 }
 function addGas(b,id,mol){
   if(mol<=EPS) return;
   incM(b.gas,id,mol);
   b.fizz=Math.min(1.4,(b.fizz||0)+mol*420);
   b.heatKJ+=mol*1.5;
+  b.rev++;
 }
 function phaseGive(b,id,ph,a){
   if(a<=EPS) return;
@@ -780,18 +791,25 @@ function phaseGive(b,id,ph,a){
   else if(ph==='p') incM(b.precip,id,a);
   else if(ph==='g') addGas(b,id,a);
   else incM(b.aq,id,a);
+  b.rev++;
 }
 
 /* ---------- pH：弱酸/弱碱/碳酸平衡 + 电荷平衡 ---------- */
+const PH_SKIP=new Set(['H+','OH-','CH3COO-','C6H5O-','C2H5O-','NH4+','CO3','HCO3','CO2']);
 function pHof(b){
-  if(b.vol<=0 || !sumObj(b.aq)) return 7;
+  if(b.vol<=0) return 7;
+  // A beaker only changes pH after a chemistry mutation or a volume change.
+  if(b._phRev===b.rev && b._phVol===b.vol) return b._ph;
+  if(!sumObj(b.aq)){
+    b._phRev=b.rev; b._phVol=b.vol; b._ph=7;
+    return 7;
+  }
   const V=Math.max(b.vol,1)/1000;
   const Kw=1e-14, KaAc=1.8e-5, KaPh=1.0e-10, KaNH4=5.6e-10;
   const Ka1=4.3e-7, Ka2=5.6e-11;
   let Q=0;
-  const skip=new Set(['H+','OH-','CH3COO-','C6H5O-','C2H5O-','NH4+','CO3','HCO3','CO2']);
   for(const id in b.aq){
-    if(skip.has(id)) continue;
+    if(PH_SKIP.has(id)) continue;
     Q+=(SPECIES[id]?.q||0)*b.aq[id];
   }
   const Cac=((b.aq['CH3COOH']||0)+(b.aq['CH3COO-']||0))/V;
@@ -808,14 +826,19 @@ function pHof(b){
     return q + h - Kw/h - Cac*ah - Cph*ph + Cn*nf - Cc*(a1+2*a2);
   }
   let lo=1e-14, hi=100;
-  if(f(lo)>0 && f(hi)>0) return 14;
-  if(f(lo)<0 && f(hi)<0) return 0;
+  let flo=f(lo), fhi=f(hi);
+  if(flo>0 && fhi>0){ b._phRev=b.rev; b._phVol=b.vol; b._ph=14; return 14; }
+  if(flo<0 && fhi<0){ b._phRev=b.rev; b._phVol=b.vol; b._ph=0; return 0; }
+  // Keep the original 90 geometric bisections: near pH 14 the root is ~1e-14 M,
+  // so an absolute-width early exit would visibly bias the result.
   for(let k=0;k<90;k++){
     const m=Math.sqrt(lo*hi);
     if(f(m)>0) hi=m; else lo=m;
   }
   const h=(lo+hi)/2;
-  return Math.max(0,Math.min(14,-Math.log10(h)));
+  const value=Math.max(0,Math.min(14,-Math.log10(h)));
+  b._phRev=b.rev; b._phVol=b.vol; b._ph=value;
+  return value;
 }
 
 /* ---------- 条件判断 ---------- */
@@ -1587,7 +1610,7 @@ function explodeBeaker(b, reason){
   b.breakShards=makeBreakShards();
   b.dryHeat=0;
   b.heating=false; b.heatManual=false; b.heatLamp=false; b.heatKJ=0;
-  b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false;
+  b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false; b.rev++;
   b.ind={litmus:0,phenol:0,starch:0}; b.solidPos={};
   b.temp=25; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
   b.steam=false; b.crystals=0; b.evapDone=false; b.mirror=false; b.odor='';
@@ -1662,6 +1685,7 @@ function stepBeaker(b, now, dt){
       }else{
         b.vol=0;
         b.aq={};
+        b.rev++;
         b.water=false;
         b.crystals=0;
         if(!b.evapDone){
@@ -1769,14 +1793,39 @@ function nowTime(){
 }
 
 function log(b, text, eq, cls, extra){
-  state.log.push({
+  const item={
     time:nowTime(), who:b?b.name:null, text:text, eq:eq||'', cls:cls||'',
     redox:(extra&&extra.redox)||null, tag:(extra&&extra.tag)||''
-  });
+  };
+  state.log.push(item);
   if(state.log.length>120) state.log.splice(0, state.log.length-120);
   const live=$('logLive');
   if(live) live.textContent=(b?b.name+'：':'')+text;
-  renderLog();
+  appendLogItem(item);
+}
+
+function makeLogItem(item){
+  const div=document.createElement('div');
+  div.className='log-item'+(item.cls?' '+item.cls:'');
+  let html='<span class="t">'+item.time+'</span>';
+  if(item.who) html+='<b>'+item.who+'</b> ';
+  html+=item.text;
+  if(item.tag) html+='<span class="tagx">'+item.tag+'</span>';
+  if(item.eq) html+='<span class="eq">'+item.eq+'</span>';
+  if(item.redox){
+    html+='<span class="rx"><i>氧化</i>'+item.redox.ox+'<i>还原</i>'+item.redox.red+'<em>转移 '+item.redox.e+' e⁻</em></span>';
+  }
+  div.innerHTML=html;
+  return div;
+}
+
+function appendLogItem(item){
+  const list=$('logList');
+  if(!list) return;
+  list.appendChild(makeLogItem(item));
+  // Keep the rendered window at 80 entries instead of rebuilding it each time.
+  while(list.children.length>80) list.removeChild(list.firstChild);
+  list.scrollTop=list.scrollHeight;
 }
 
 function renderLog(){
@@ -1788,21 +1837,7 @@ function renderLog(){
     if(live) live.textContent='';
   }
   const start=Math.max(0, state.log.length-80);
-  for(let i=start;i<state.log.length;i++){
-    const item=state.log[i];
-    const div=document.createElement('div');
-    div.className='log-item'+(item.cls?' '+item.cls:'');
-    let html='<span class="t">'+item.time+'</span>';
-    if(item.who) html+='<b>'+item.who+'</b> ';
-    html+=item.text;
-    if(item.tag) html+='<span class="tagx">'+item.tag+'</span>';
-    if(item.eq) html+='<span class="eq">'+item.eq+'</span>';
-    if(item.redox){
-      html+='<span class="rx"><i>氧化</i>'+item.redox.ox+'<i>还原</i>'+item.redox.red+'<em>转移 '+item.redox.e+' e⁻</em></span>';
-    }
-    div.innerHTML=html;
-    list.appendChild(div);
-  }
+  for(let i=start;i<state.log.length;i++) list.appendChild(makeLogItem(state.log[i]));
   list.scrollTop=list.scrollHeight;
 }
 
@@ -1853,6 +1888,7 @@ function addReagentTo(index, reagentId, amountOverride){
     if(r.aq){
       const f=dose/r.dose;
       for(const key in r.aq) incM(b.aq, key, r.aq[key]*f);
+      b.rev++;
     }
     if(r.ind){
       for(const key in r.ind) b.ind[key]=(b.ind[key]||0)+r.ind[key];
@@ -1915,7 +1951,7 @@ function hexToRgb(hex){
 
 function emptyBeaker(b){
   const wasBroken=!!b.broken;
-  b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false;
+  b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false; b.rev++;
   b.ind={litmus:0,phenol:0,starch:0};
   b.temp=25; b.heatKJ=0; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
   b.solidPos={}; b.history=new Set(); b.seen=new Set();
@@ -2032,6 +2068,7 @@ function pourBeaker(from,dst){
       if(src[bucket][key]<=EPS) delete src[bucket][key];
     }
   });
+  b.rev++; src.rev++;
   for(const key in src.solids){
     if(!b.solidPos[key]) b.solidPos[key]=src.solidPos[key]?Object.assign({},src.solidPos[key]):{x:0.30+Math.random()*0.40,rot:(Math.random()-0.5)*0.9};
   }
@@ -2053,13 +2090,14 @@ function pourBeaker(from,dst){
     src.gas[key]=Math.max(0,src.gas[key]-move);
     if(src.gas[key]<=EPS) delete src.gas[key];
   }
+  b.rev++; src.rev++;
 
   src.vol=Math.max(0,src.vol-amount);
   b.vol=Math.min(MAX_VOL,b.vol+amount);
   b.water=b.water||src.water;
   b.temp=oldDstVol+amount>0.1 ? ((oldDstTemp*oldDstVol)+(src.temp*amount))/(oldDstVol+amount) : src.temp;
   if(src.vol<=0.05){
-    src.vol=0; src.aq={}; src.solids={}; src.precip={}; src.gas={}; src.water=false;
+    src.vol=0; src.aq={}; src.solids={}; src.precip={}; src.gas={}; src.water=false; src.rev++;
     src.ind={litmus:0,phenol:0,starch:0}; src.mirror=false; src.crystals=0; src.steam=false; src.temp=25;
   }
 
@@ -2133,6 +2171,7 @@ function renderTasks(){
 
 function templateReset(){
   state.apparatus=[];
+  state.apparatusRev++;
   state.selected=0;
   state.selectedApp=null;
   state.active=null;
@@ -2498,42 +2537,22 @@ function queueEquipRender(){
   });
 }
 
-function renderReagentList(){
-  const list=$('reagentList');
-  if(!list) return;
-  list.innerHTML='';
-  const q=state.shelfQ.trim().toLowerCase();
-  const cat=state.shelfCat;
-  const items=REAGENTS.filter(function(r){
-    if(cat!=='全部'){
-      if(cat==='液体' || cat==='固体' || cat==='气体'){
-        if(r.kind!==CAT_KIND[cat]) return false;
-      }else if(r.cat!==cat) return false;
-    }
-    return !q || REAGENT_SEARCH[r.id].indexOf(q)>=0;
-  });
-  if(state.active && !items.some(function(r){ return r.id===state.active; })) state.active=null;
-  if(!items.length){
-    const empty=document.createElement('div');
-    empty.className='shelf-empty';
-    empty.setAttribute('role','status');
-    empty.setAttribute('aria-live','polite');
-    empty.textContent='没有匹配的试剂';
-    list.appendChild(empty);
-    return;
-  }
-  const frag=document.createDocumentFragment();
-  for(let i=0;i<items.length;i++){
-    const r=items[i];
-    const selected=r.id===state.active;
+const REAGENT_CARD = new Map();
+let reagentEmpty = null;
+function ensureReagentCards(list){
+  if(REAGENT_CARD.size===REAGENTS.length) return;
+  REAGENT_CARD.clear();
+  list.textContent='';
+  for(let i=0;i<REAGENTS.length;i++){
+    const r=REAGENTS[i];
     const el=document.createElement('div');
-    el.className='reagent'+(selected?' selected':'');
+    el.className='reagent';
     el.draggable=true;
     el.dataset.id=r.id;
     el.tabIndex=0;
     el.setAttribute('role','button');
     el.setAttribute('aria-label',r.name+' '+r.formula+'，按回车选中');
-    el.setAttribute('aria-pressed',selected?'true':'false');
+    el.setAttribute('aria-pressed','false');
     el.title=r.name+' · '+r.formula+' · '+r.cat;
     el.innerHTML =
       '<i class="tp" style="background:'+(TYPE_COLOR[r.cat]||'#8fa3c0')+'"></i>'+
@@ -2543,27 +2562,98 @@ function renderReagentList(){
       '</div>'+
       '<span class="nm">'+r.name+'</span>'+
       '<span class="fm">'+r.formula+'</span>';
-
-    el.addEventListener('dragstart', function(e){
-      e.dataTransfer.setData('text/plain', r.id);
-      e.dataTransfer.effectAllowed='copy';
-      el.classList.add('dragging');
-    });
-    el.addEventListener('dragend', function(){
-      el.classList.remove('dragging');
-    });
-    el.addEventListener('click', function(){
-      selectReagent(r.id, el);
-    });
-    el.addEventListener('keydown', function(e){
-      if(e.key==='Enter' || e.key===' ' || e.key==='Spacebar'){
-        e.preventDefault();
-        selectReagent(r.id, el);
-      }
-    });
-    frag.appendChild(el);
+    REAGENT_CARD.set(r.id, el);
   }
-  list.appendChild(frag);
+  reagentEmpty=document.createElement('div');
+  reagentEmpty.className='shelf-empty';
+  reagentEmpty.setAttribute('role','status');
+  reagentEmpty.setAttribute('aria-live','polite');
+  reagentEmpty.textContent='没有匹配的试剂';
+  reagentEmpty.style.display='none';
+  // Cards stay in a detached pool between renders; only the filtered subset
+  // is attached to the grid, so typing never lays out 458 bottles.
+  list.addEventListener('dragstart', function(e){
+    const el=e.target.closest('.reagent');
+    if(!el) return;
+    e.dataTransfer.setData('text/plain', el.dataset.id);
+    e.dataTransfer.effectAllowed='copy';
+    el.classList.add('dragging');
+  });
+  list.addEventListener('dragend', function(e){
+    const el=e.target.closest('.reagent');
+    if(el) el.classList.remove('dragging');
+  });
+  list.addEventListener('click', function(e){
+    const el=e.target.closest('.reagent');
+    if(el) selectReagent(el.dataset.id, el);
+  });
+  list.addEventListener('keydown', function(e){
+    if(e.key!=='Enter' && e.key!==' ' && e.key!=='Spacebar') return;
+    const el=e.target.closest('.reagent');
+    if(!el) return;
+    e.preventDefault();
+    selectReagent(el.dataset.id, el);
+  });
+}
+
+function renderReagentList(){
+  const list=$('reagentList');
+  if(!list) return;
+  ensureReagentCards(list);
+  const q=state.shelfQ.trim().toLowerCase();
+  const cat=state.shelfCat;
+  const isKind=cat==='液体' || cat==='固体' || cat==='气体';
+  const frag=document.createDocumentFragment();
+  let visible=0;
+  let activeVisible=false;
+  for(let i=0;i<REAGENTS.length;i++){
+    const r=REAGENTS[i];
+    const el=REAGENT_CARD.get(r.id);
+    if(!el) continue;
+    let match=true;
+    if(cat!=='全部'){
+      if(isKind) match=r.kind===CAT_KIND[cat];
+      else match=r.cat===cat;
+    }
+    if(match && q) match=REAGENT_SEARCH[r.id].indexOf(q)>=0;
+    if(!match) continue;
+    const selected=r.id===state.active;
+    if(selected!==el.classList.contains('selected')){
+      el.classList.toggle('selected', selected);
+      el.setAttribute('aria-pressed', selected?'true':'false');
+    }
+    frag.appendChild(el);
+    visible++;
+    if(selected) activeVisible=true;
+  }
+  if(state.active && !activeVisible){
+    const activeEl=REAGENT_CARD.get(state.active);
+    if(activeEl){
+      activeEl.classList.remove('selected');
+      activeEl.setAttribute('aria-pressed','false');
+    }
+    state.active=null;
+  }
+  list.replaceChildren(frag);
+  list.appendChild(reagentEmpty);
+  if(reagentEmpty) reagentEmpty.style.display=visible?'none':'';
+}
+
+function clearReagentSelection(){
+  if(REAGENT_CARD.size){
+    for(const el of REAGENT_CARD.values()){
+      if(el.classList.contains('selected')){
+        el.classList.remove('selected');
+        el.setAttribute('aria-pressed','false');
+      }
+    }
+    return;
+  }
+  const nodes=document.querySelectorAll('.reagent');
+  for(let i=0;i<nodes.length;i++){
+    nodes[i].classList.remove('selected');
+    nodes[i].setAttribute('aria-pressed','false');
+  }
 }
 
 function selectReagent(id, el){
@@ -2571,29 +2661,40 @@ function selectReagent(id, el){
   state.activeEquip=null;
   if(cancel){
     state.active=null;
+    clearReagentSelection();
+    clearEquipSelection();
+    toast('已取消试剂选择');
+    return;
+  }
+  state.active=id;
+  if(REAGENT_CARD.size){
+    for(const card of REAGENT_CARD.values()){
+      const on=card===el;
+      if(on!==card.classList.contains('selected')){
+        card.classList.toggle('selected', on);
+        card.setAttribute('aria-pressed', on?'true':'false');
+      }
+    }
+  }else{
     const nodes=document.querySelectorAll('.reagent');
     for(let i=0;i<nodes.length;i++){
       nodes[i].classList.remove('selected');
-      nodes[i].setAttribute('aria-pressed','false');
+      nodes[i].setAttribute('aria-pressed', nodes[i]===el ? 'true' : 'false');
     }
+  }
+  if(EQUIP_CARD.size){
+    for(const card of EQUIP_CARD.values()){
+      if(card.classList.contains('selected')){
+        card.classList.remove('selected');
+        card.setAttribute('aria-pressed','false');
+      }
+    }
+  }else{
     const eqs=document.querySelectorAll('.equip');
     for(let i=0;i<eqs.length;i++){
       eqs[i].classList.remove('selected');
       eqs[i].setAttribute('aria-pressed','false');
     }
-    toast('已取消试剂选择');
-    return;
-  }
-  state.active=id;
-  const nodes=document.querySelectorAll('.reagent');
-  for(let i=0;i<nodes.length;i++){
-    nodes[i].classList.remove('selected');
-    nodes[i].setAttribute('aria-pressed', nodes[i]===el ? 'true' : 'false');
-  }
-  const eqs=document.querySelectorAll('.equip');
-  for(let i=0;i<eqs.length;i++){
-    eqs[i].classList.remove('selected');
-    eqs[i].setAttribute('aria-pressed','false');
   }
   if(el) el.classList.add('selected');
   const r=REAGENT_BY_ID[id];
@@ -2640,12 +2741,10 @@ function setShelfTab(tab){
   buildShelf();
   if(tab==='reagent'){
     state.activeEquip=null;
-    const eqs=document.querySelectorAll('.equip');
-    for(let i=0;i<eqs.length;i++) eqs[i].classList.remove('selected');
+    clearEquipSelection();
   }else{
     state.active=null;
-    const rs=document.querySelectorAll('.reagent');
-    for(let i=0;i<rs.length;i++) rs[i].classList.remove('selected');
+    clearReagentSelection();
   }
 }
 
@@ -2653,73 +2752,132 @@ function buildEquipList(){
   renderEquipList();
 }
 
-function renderEquipList(){
-  const list=$('equipList');
-  if(!list) return;
-  list.innerHTML='<div class="equip-tip">拖到桌面，或选中后点击桌面放置</div>';
-  const q=state.equipQ.trim().toLowerCase();
-  const cat=state.equipCat;
-  const items=EQUIPMENT.filter(function(e){
-    if(cat!=='全部' && e.cat!==cat) return false;
-    return !q || EQUIP_SEARCH[e.id].indexOf(q)>=0;
-  });
-  if(state.activeEquip && !items.some(function(e){ return e.id===state.activeEquip; })) state.activeEquip=null;
-  if(!items.length){
-    const empty=document.createElement('div');
-    empty.className='shelf-empty';
-    empty.setAttribute('role','status');
-    empty.setAttribute('aria-live','polite');
-    empty.textContent='没有匹配的器材';
-    list.appendChild(empty);
-    return;
-  }
-  items.forEach(function(e){
+const EQUIP_CARD = new Map();
+let equipEmpty = null;
+function ensureEquipCards(list){
+  if(EQUIP_CARD.size===EQUIPMENT.length) return;
+  EQUIP_CARD.clear();
+  list.textContent='';
+  const tip=document.createElement('div');
+  tip.className='equip-tip';
+  tip.textContent='拖到桌面，或选中后点击桌面放置';
+  list.appendChild(tip);
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<EQUIPMENT.length;i++){
+    const e=EQUIPMENT[i];
     const el=document.createElement('div');
-    const selected=e.id===state.activeEquip;
-    el.className='equip'+(selected?' selected':'');
+    el.className='equip';
     el.draggable=true;
     el.dataset.eid=e.id;
     el.tabIndex=0;
     el.setAttribute('role','button');
     el.setAttribute('aria-label',e.name+' '+e.spec+'，按回车选中');
-    el.setAttribute('aria-pressed',selected?'true':'false');
+    el.setAttribute('aria-pressed','false');
     el.title=e.name+' · '+e.spec+' · '+e.desc;
     el.innerHTML =
       '<div class="equip-ic">'+(EQUIP_ICONS[e.id]||'')+'</div>'+
       '<div class="equip-nm">'+e.name+'</div>'+
       '<div class="equip-en">'+e.en+'</div>'+
       '<div class="equip-spec">'+e.spec+'</div>';
-    el.addEventListener('dragstart', function(ev){
-      ev.dataTransfer.setData('text/plain', 'equip:'+e.id);
-      ev.dataTransfer.effectAllowed='copy';
-      el.classList.add('dragging');
-    });
-    el.addEventListener('dragend', function(){ el.classList.remove('dragging'); });
-    el.addEventListener('click', function(){ selectEquipment(e.id, el); });
-    el.addEventListener('keydown', function(ev){
-      if(ev.key==='Enter' || ev.key===' ' || ev.key==='Spacebar'){
-        ev.preventDefault();
-        selectEquipment(e.id, el);
-      }
-    });
-    list.appendChild(el);
+    EQUIP_CARD.set(e.id, el);
+    frag.appendChild(el);
+  }
+  equipEmpty=document.createElement('div');
+  equipEmpty.className='shelf-empty';
+  equipEmpty.setAttribute('role','status');
+  equipEmpty.setAttribute('aria-live','polite');
+  equipEmpty.textContent='没有匹配的器材';
+  equipEmpty.style.display='none';
+  frag.appendChild(equipEmpty);
+  list.appendChild(frag);
+  list.addEventListener('dragstart', function(ev){
+    const el=ev.target.closest('.equip');
+    if(!el) return;
+    ev.dataTransfer.setData('text/plain', 'equip:'+el.dataset.eid);
+    ev.dataTransfer.effectAllowed='copy';
+    el.classList.add('dragging');
   });
+  list.addEventListener('dragend', function(ev){
+    const el=ev.target.closest('.equip');
+    if(el) el.classList.remove('dragging');
+  });
+  list.addEventListener('click', function(ev){
+    const el=ev.target.closest('.equip');
+    if(el) selectEquipment(el.dataset.eid, el);
+  });
+  list.addEventListener('keydown', function(ev){
+    if(ev.key!=='Enter' && ev.key!==' ' && ev.key!=='Spacebar') return;
+    const el=ev.target.closest('.equip');
+    if(!el) return;
+    ev.preventDefault();
+    selectEquipment(el.dataset.eid, el);
+  });
+}
+
+function clearEquipSelection(){
+  if(EQUIP_CARD.size){
+    for(const el of EQUIP_CARD.values()){
+      if(el.classList.contains('selected')){
+        el.classList.remove('selected');
+        el.setAttribute('aria-pressed','false');
+      }
+    }
+    return;
+  }
+  const eqs=document.querySelectorAll('.equip');
+  for(let i=0;i<eqs.length;i++){
+    eqs[i].classList.remove('selected');
+    eqs[i].setAttribute('aria-pressed','false');
+  }
+}
+
+function renderEquipList(){
+  const list=$('equipList');
+  if(!list) return;
+  ensureEquipCards(list);
+  const q=state.equipQ.trim().toLowerCase();
+  const cat=state.equipCat;
+  let visible=0;
+  let activeVisible=false;
+  for(let i=0;i<EQUIPMENT.length;i++){
+    const e=EQUIPMENT[i];
+    const el=EQUIP_CARD.get(e.id);
+    if(!el) continue;
+    const match=(cat==='全部' || e.cat===cat) && (!q || EQUIP_SEARCH[e.id].indexOf(q)>=0);
+    el.style.display=match?'':'none';
+    const selected=match && e.id===state.activeEquip;
+    if(selected!==el.classList.contains('selected')){
+      el.classList.toggle('selected', selected);
+      el.setAttribute('aria-pressed', selected?'true':'false');
+    }
+    if(match){
+      visible++;
+      if(e.id===state.activeEquip) activeVisible=true;
+    }
+  }
+  if(state.activeEquip && !activeVisible) state.activeEquip=null;
+  if(equipEmpty) equipEmpty.style.display=visible?'none':'';
 }
 
 function selectEquipment(id, el){
   state.activeEquip = state.activeEquip===id ? null : id;
   state.active=null;
-  const nodes=document.querySelectorAll('.reagent');
-  for(let i=0;i<nodes.length;i++){
-    nodes[i].classList.remove('selected');
-    nodes[i].setAttribute('aria-pressed','false');
+  clearReagentSelection();
+  if(EQUIP_CARD.size){
+    for(const card of EQUIP_CARD.values()){
+      const on=card===el && !!state.activeEquip;
+      if(on!==card.classList.contains('selected')){
+        card.classList.toggle('selected', on);
+        card.setAttribute('aria-pressed', on?'true':'false');
+      }
+    }
+  }else{
+    const eqs=document.querySelectorAll('.equip');
+    for(let i=0;i<eqs.length;i++){
+      eqs[i].classList.remove('selected');
+      eqs[i].setAttribute('aria-pressed', eqs[i]===el && !!state.activeEquip ? 'true' : 'false');
+    }
   }
-  const eqs=document.querySelectorAll('.equip');
-  for(let i=0;i<eqs.length;i++){
-    eqs[i].classList.remove('selected');
-    eqs[i].setAttribute('aria-pressed', eqs[i]===el && !!state.activeEquip ? 'true' : 'false');
-  }
-  if(el && state.activeEquip) el.classList.add('selected');
   const def=EQUIP_BY_ID[id];
   if(state.activeEquip && def) toast('已选中「'+def.name+'」，点击桌面放置');
 }
@@ -2761,6 +2919,7 @@ function appDisplayName(a){
 
 function resetApparatus(){
   state.apparatus=defaultApparatus();
+  state.apparatusRev++;
   state.selectedApp=null;
   state.activeEquip=null;
   renderApparatus();
@@ -3625,6 +3784,7 @@ function addApparatus(kind,x,y){
   const a=makeApp(kind,px,py);
   if(!a) return;
   state.apparatus.push(a);
+  state.apparatusRev++;
   state.selectedApp=a.uid;
   state.activeEquip=null;
   const eqs=document.querySelectorAll('.equip');
@@ -4472,16 +4632,8 @@ function syncDoseButtons(){
 }
 
 function clearShelfSelection(){
-  const reagents=document.querySelectorAll('.reagent');
-  for(let i=0;i<reagents.length;i++){
-    reagents[i].classList.remove('selected');
-    reagents[i].setAttribute('aria-pressed','false');
-  }
-  const eqs=document.querySelectorAll('.equip');
-  for(let i=0;i<eqs.length;i++){
-    eqs[i].classList.remove('selected');
-    eqs[i].setAttribute('aria-pressed','false');
-  }
+  clearReagentSelection();
+  clearEquipSelection();
 }
 
 function activateBeaker(i){
@@ -4645,7 +4797,7 @@ function toast(msg){
 function resetAll(){
   for(let i=0;i<state.beakers.length;i++){
     const b=state.beakers[i];
-    b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false;
+    b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false; b.rev++;
     b.ind={litmus:0,phenol:0,starch:0};
     b.temp=25; b.heatKJ=0; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
     b.solidPos={}; b.history=new Set(); b.seen=new Set();
@@ -4712,6 +4864,7 @@ function init(){
   renderInfo();
 
   state.apparatus=defaultApparatus();
+  state.apparatusRev++;
   renderApparatus();
 
   const tabs=document.querySelectorAll('.stab');
