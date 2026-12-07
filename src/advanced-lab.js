@@ -6,6 +6,7 @@
     if (!lab) { setTimeout(boot, 80); return; }
     const state = lab.state;
     const R = 8.314;
+    const THERMO_ENGINE = window.ChemThermo;
     const DOM_CACHE = new Map();
     const $ = id => {
       const cached = DOM_CACHE.get(id);
@@ -133,15 +134,16 @@
     shell.innerHTML = `
       <div class="adv-card" tabindex="-1">
         <div class="adv-head">
-          <div><h3 id="advTitle">高级实验</h3><div class="sub">TITRATION · THERMODYNAMICS · SAFETY</div></div>
+          <div><h3 id="advTitle">高级实验</h3><div class="sub">TITRATION · THERMODYNAMICS · CALORIMETRY · SAFETY</div></div>
           <button id="advClose" class="btn ghost" type="button">关闭</button>
         </div>
         <div class="adv-tabs" role="tablist" aria-label="高级实验功能">
-          <button class="adv-tab on" type="button" role="tab" aria-selected="true" data-adv-tab="titration">滴定曲线</button>
-          <button class="adv-tab" type="button" role="tab" aria-selected="false" data-adv-tab="thermo">热力学 / 动力学</button>
-          <button class="adv-tab" type="button" role="tab" aria-selected="false" data-adv-tab="safety">危险试剂</button>
+          <button class="adv-tab on" type="button" role="tab" aria-selected="true" aria-controls="advPanelTitration" id="advTabTitration" data-adv-tab="titration">滴定曲线</button>
+          <button class="adv-tab" type="button" role="tab" aria-selected="false" aria-controls="advPanelThermo" id="advTabThermo" data-adv-tab="thermo">热力学 / 动力学</button>
+          <button class="adv-tab" type="button" role="tab" aria-selected="false" aria-controls="advPanelCalorimetry" id="advTabCalorimetry" data-adv-tab="calorimetry">量热 / 相变</button>
+          <button class="adv-tab" type="button" role="tab" aria-selected="false" aria-controls="advPanelSafety" id="advTabSafety" data-adv-tab="safety">危险试剂</button>
         </div>
-        <section class="adv-panel on" id="advPanelTitration" data-adv-panel="titration">
+        <section class="adv-panel on" id="advPanelTitration" data-adv-panel="titration" role="tabpanel" aria-labelledby="advTabTitration">
           <p class="adv-note">独立酸碱滴定模型，用于观察 pH 突跃、终点与指示剂范围；不改变实验台上的烧杯。模型采用 25 °C、理想溶液近似。</p>
           <div class="adv-controls">
             <label class="adv-field"><span>滴定体系</span><select id="advTitSystem"></select></label>
@@ -164,29 +166,59 @@
           </div>
           <div class="adv-status" id="advTitStatus">选择体系后点击“开始 / 重置”。</div>
         </section>
-        <section class="adv-panel" id="advPanelThermo" data-adv-panel="thermo">
-          <p class="adv-note">基于标准态估算的热力学与 Arrhenius 动力学模型：ΔG = ΔH − TΔS，K = exp(−ΔG/RT)，k = A·exp(−Ea/RT)。不包含活度系数、混合热和相变潜热，适合课堂趋势观察，不等同于精确量热实验。</p>
+        <section class="adv-panel" id="advPanelThermo" data-adv-panel="thermo" role="tabpanel" aria-labelledby="advTabThermo">
+          <p class="adv-note">基于标准态估算的热力学与 Arrhenius 动力学模型：ΔG = ΔH − TΔS，K = exp(−ΔG/RT)，k = A·exp(−Ea/RT)。溶液项另算 Davies 活度系数、离子强度、过量混合焓与沸点升高；相变潜热和量热账本见“量热 / 相变”。</p>
           <div class="adv-controls">
             <label class="adv-field"><span>烧杯</span><select id="advThermoBeaker"><option value="0">烧杯 A</option><option value="1">烧杯 B</option><option value="2">烧杯 C</option></select></label>
             <label class="adv-field"><span>反应模型</span><select id="advThermoReaction"><option value="auto">自动（最近反应）</option></select></label>
             <label class="adv-field"><span>图表</span><select id="advThermoChartMode"><option value="rate">速率–温度</option><option value="decay">浓度–时间</option><option value="gibbs">ΔG–温度</option><option value="arrhenius">ln k–1/T</option></select></label>
+            <label class="adv-field"><span>活度模型</span><select id="advThermoActivity"><option value="davies">Davies（推荐）</option><option value="debye-huckel">扩展 Debye–Hückel</option><option value="ideal">理想溶液</option></select></label>
             <label class="adv-field"><span>温度 / °C</span><input id="advThermoTemp" type="range" min="0" max="100" step="1" value="25"><output id="advThermoTempOut" style="font-size:11px;color:#6e6e73">25 °C</output></label>
           </div>
           <div class="adv-actions"><button id="advThermoApply" class="adv-btn primary" type="button">应用到烧杯</button><button id="advThermoRefresh" class="adv-btn" type="button">刷新体系</button></div>
           <div class="adv-chart-wrap"><canvas id="advThermoChart" aria-label="热力学与动力学曲线"></canvas></div>
           <div class="adv-metrics">
-            <div class="adv-metric"><div class="k">ΔH</div><div class="v" id="advThDH">—</div></div>
-            <div class="adv-metric"><div class="k">ΔS</div><div class="v" id="advThDS">—</div></div>
+            <div class="adv-metric"><div class="k">ΔH°</div><div class="v" id="advThDH">—</div></div>
+            <div class="adv-metric"><div class="k">ΔS°</div><div class="v" id="advThDS">—</div></div>
             <div class="adv-metric"><div class="k">ΔG</div><div class="v" id="advThDG">—</div></div>
             <div class="adv-metric"><div class="k">平衡常数 K</div><div class="v" id="advThK">—</div></div>
             <div class="adv-metric"><div class="k">活化能 Ea</div><div class="v" id="advThEa">—</div></div>
             <div class="adv-metric"><div class="k">相对速率</div><div class="v" id="advThRate">—</div></div>
             <div class="adv-metric"><div class="k">半衰期估算</div><div class="v" id="advThHalf">—</div></div>
             <div class="adv-metric"><div class="k">反应级数</div><div class="v" id="advThHeat">—</div></div>
+            <div class="adv-metric"><div class="k">离子强度 I</div><div class="v" id="advThI">—</div></div>
+            <div class="adv-metric"><div class="k">平均活度系数 γ±</div><div class="v" id="advThGamma">—</div></div>
+            <div class="adv-metric"><div class="k">活度 pH</div><div class="v" id="advThAH">—</div></div>
+            <div class="adv-metric"><div class="k">过量混合焓</div><div class="v" id="advThMix">—</div></div>
+            <div class="adv-metric"><div class="k">溶解焓</div><div class="v" id="advThSol">—</div></div>
+            <div class="adv-metric"><div class="k">汽化潜热</div><div class="v" id="advThVap">—</div></div>
+            <div class="adv-metric"><div class="k">沸点</div><div class="v" id="advThBp">—</div></div>
           </div>
           <div class="adv-status" id="advThermoStatus">先在实验台加入试剂，或直接使用示例中和反应观察模型。</div>
         </section>
-        <section class="adv-panel" id="advPanelSafety" data-adv-panel="safety">
+        <section class="adv-panel" id="advPanelCalorimetry" data-adv-panel="calorimetry" role="tabpanel" aria-labelledby="advTabCalorimetry">
+          <p class="adv-note">集总热容量热模型：热量 = 加热功率 × 时间，扣除牛顿散热后用于升温或汽化潜热。相变阶段温度停在沸点，体积按汽化焓减少；适合做能量守恒与相变平台观察。</p>
+          <div class="adv-controls">
+            <label class="adv-field"><span>烧杯</span><select id="advCalBeaker"><option value="0">烧杯 A</option><option value="1">烧杯 B</option><option value="2">烧杯 C</option></select></label>
+            <label class="adv-field"><span>加热功率 / W</span><input id="advCalPower" type="number" min="0" max="3000" step="50" value="1800"></label>
+            <label class="adv-field"><span>模拟时长 / s</span><input id="advCalDuration" type="number" min="5" max="300" step="5" value="60"></label>
+            <label class="adv-field"><span>环境温度 / °C</span><input id="advCalAmbient" type="number" min="0" max="40" step="1" value="25"></label>
+          </div>
+          <div class="adv-actions"><button id="advCalRun" class="adv-btn primary" type="button">运行模拟</button><button id="advCalApply" class="adv-btn" type="button">应用末态</button><button id="advCalRefresh" class="adv-btn" type="button">刷新体系</button></div>
+          <div class="adv-chart-wrap"><canvas id="advCalChart" aria-label="量热温度曲线"></canvas></div>
+          <div class="adv-metrics">
+            <div class="adv-metric"><div class="k">末温</div><div class="v" id="advCalTemp">—</div></div>
+            <div class="adv-metric"><div class="k">输入热量</div><div class="v" id="advCalQin">—</div></div>
+            <div class="adv-metric"><div class="k">散热</div><div class="v" id="advCalQloss">—</div></div>
+            <div class="adv-metric"><div class="k">汽化潜热</div><div class="v" id="advCalQvap">—</div></div>
+            <div class="adv-metric"><div class="k">显热</div><div class="v" id="advCalQsens">—</div></div>
+            <div class="adv-metric"><div class="k">能量残差</div><div class="v" id="advCalResidual">—</div></div>
+            <div class="adv-metric"><div class="k">蒸发量</div><div class="v" id="advCalEvap">—</div></div>
+            <div class="adv-metric"><div class="k">沸点</div><div class="v" id="advCalBp">—</div></div>
+          </div>
+          <div class="adv-status" id="advCalStatus">选择烧杯后运行模拟；末态可写回烧杯。</div>
+        </section>
+        <section class="adv-panel" id="advPanelSafety" data-adv-panel="safety" role="tabpanel" aria-labelledby="advTabSafety">
           <p class="adv-note">这里只做虚拟风险演示与操作门禁，不提供现实实验步骤。带彩色角标的试剂需要先完成防护确认；未确认时点击或拖拽会被拦截。</p>
           <div class="adv-split">
             <div class="adv-list"><h4>当前体系风险扫描</h4><div id="advSafetyCurrent"></div></div>
@@ -217,6 +249,8 @@
     let activeTab = 'titration';
     let titTimer = null;
     let thermoTimer = null;
+    let thermoTempHoldUntil = 0;
+    let calResult = null;
     const advTabs = Array.from(shell.querySelectorAll('.adv-tab'));
     const advPanels = Array.from(shell.querySelectorAll('.adv-panel'));
 
@@ -240,6 +274,7 @@
       }
       if (name === 'titration') requestAnimationFrame(drawTitration);
       if (name === 'thermo') requestAnimationFrame(drawThermo);
+      if (name === 'calorimetry') requestAnimationFrame(renderCalorimetry);
       if (name === 'safety') renderSafety();
     }
 
@@ -254,7 +289,7 @@
       if (b) $('advThermoTemp').value = Math.round(b.temp || 25);
       startThermoTimer();
       $('advFooterMeta').textContent = 'Beaker A/B/C · ' + (state.beakers[0] ? 'online' : 'offline');
-      setTimeout(() => { card.focus(); drawTitration(); drawThermo(getThermoModel()); renderSafety(); }, 40);
+      setTimeout(() => { card.focus(); drawTitration(); drawThermo(getThermoModel()); renderSafety(); renderCalorimetry(); }, 40);
     }
 
     function closeModal() {
@@ -506,14 +541,27 @@
       const t = THERMO[key];
       const temp = clamp(number($('advThermoTemp').value, (b && b.temp) || 25), 0, 100);
       const T = temp + 273.15;
-      const dG = t.dH - temp * t.dS / 1000;
+      const dG = t.dH - T * t.dS / 1000;
       let K;
       try { K = Math.exp(clamp(-dG * 1000 / (R * T), -700, 700)); } catch (e) { K = 0; }
       const kRel = Math.exp(clamp(-t.Ea * 1000 / R * (1 / T - 1 / 298.15), -700, 700)) * (t.slow ? 0.06 : 1);
       const kAbs = 0.02 * kRel;
       const rate = kAbs * Math.max(0.01, ((b && b.vol) || 0) / 100) * 100;
       const half = kAbs > 1e-12 ? Math.log(2) / kAbs : Infinity;
-      return {idx, b, key, t, temp, dG, K, kRel, kAbs, rate, half};
+      const solution = lab.thermo ? lab.thermo(idx) : null;
+      const model = $('advThermoActivity') ? $('advThermoActivity').value : 'davies';
+      let gamma = 1, gammaMean = 1, activityPH = null, mixJ = 0, solutionJ = 0, I = 0;
+      if (solution) {
+        I = solution.I || 0;
+        if (THERMO_ENGINE) {
+          gamma = THERMO_ENGINE.activityCoefficient(I, 1, temp, model === 'ideal' ? 'ideal' : model);
+          gammaMean = THERMO_ENGINE.meanActivityCoefficient(I, 1, 1, temp, model === 'ideal' ? 'ideal' : model);
+        }
+        activityPH = solution.activityPH;
+        mixJ = solution.mixJ || 0;
+        solutionJ = solution.solutionJ || 0;
+      }
+      return {idx, b, key, t, temp, dG, K, kRel, kAbs, rate, half, I, gamma, gammaMean, activityPH, mixJ, solutionJ, bp: solution ? solution.bp : 100, hv: solution ? solution.hv : 0};
     }
 
     function fmtK(k) {
@@ -540,18 +588,28 @@
       $('advThRate').innerHTML = fmtNum(m.rate, 2) + ' <small>a.u.</small>';
       $('advThHalf').innerHTML = Number.isFinite(m.half) ? (m.half < 0.01 ? m.half.toExponential(1) : m.half.toFixed(1)) + ' <small>s</small>' : '∞';
       $('advThHeat').textContent = 'n = ' + m.t.order;
+      $('advThI').innerHTML = m.I.toExponential(2) + ' <small>mol/L</small>';
+      $('advThGamma').textContent = m.gammaMean.toFixed(3);
+      $('advThAH').textContent = m.activityPH == null ? '—' : m.activityPH.toFixed(2);
+      $('advThMix').innerHTML = (m.mixJ >= 0 ? '+' : '') + fmtNum(m.mixJ, 1) + ' <small>J</small>';
+      $('advThSol').innerHTML = (m.solutionJ >= 0 ? '+' : '') + fmtNum(m.solutionJ, 1) + ' <small>J</small>';
+      $('advThVap').innerHTML = (m.hv / 1000).toFixed(1) + ' <small>kJ/mol</small>';
+      $('advThBp').innerHTML = m.bp.toFixed(1) + ' <small>°C</small>';
 
       const spontaneous = m.dG < 0;
       const status = $('advThermoStatus');
       status.className = 'adv-status ' + (spontaneous ? 'good' : 'warn');
       status.textContent = (spontaneous ? '标准态下 ΔG < 0，反应可自发进行。' : '标准态下 ΔG ≥ 0，需外界输入能量或与自发过程耦合。') +
-        ' 当前模型：' + m.t.label + '。速率方程按 ' + m.t.order + ' 级处理：r = k·c^' + m.t.order + '；温度升高会按 Arrhenius 关系改变速率常数。反应模型为课堂估算。';
+        ' 当前模型：' + m.t.label + '。活度模型：' + (($('advThermoActivity') || {}).value || 'davies') +
+        '；离子强度 ' + m.I.toExponential(2) + ' mol/L，γ± ' + m.gammaMean.toFixed(3) +
+        '。混合焓与溶解焓单独计入能量账本。';
       const note = shell.querySelector('#advThermoStatus');
       if (note) note.title = m.t.note;
       drawThermo(m);
     }
 
     function drawThermo(m) {
+      m = m || getThermoModel();
       const canvas = $('advThermoChart');
       if (!canvas) return;
       const box = canvas.parentElement.getBoundingClientRect();
@@ -684,14 +742,128 @@
       }
     }
 
+    function calConfig() {
+      const idx = clamp(number($('advCalBeaker').value, state.selected || 0), 0, 2);
+      const b = currentBeaker(idx);
+      const snap = lab.thermo ? lab.thermo(idx) : null;
+      return {
+        idx, b,
+        powerW: clamp(number($('advCalPower').value, 1800), 0, 3000),
+        durationS: clamp(number($('advCalDuration').value, 60), 5, 300),
+        ambientC: clamp(number($('advCalAmbient').value, 25), 0, 40),
+        initialTempC: (b && b.temp) || 25,
+        volumeMl: Math.max(0.4, (b && b.vol) || 0.4),
+        solutes: (b && b.aq) || {},
+        molality: snap ? snap.molality : 0,
+        iFactor: snap ? 1 + Math.min(4, (snap.I || 0) * 1.8) : 1
+      };
+    }
+
+    function renderCalorimetry(run) {
+      if (!THERMO_ENGINE) {
+        $('advCalStatus').textContent = '热力学模块尚未加载。';
+        return;
+      }
+      const cfg = calConfig();
+      if (!calResult || run) {
+        calResult = THERMO_ENGINE.simulateCalorimetry({
+          initialTempC: cfg.initialTempC,
+          volumeMl: cfg.volumeMl,
+          solutes: cfg.solutes,
+          molality: cfg.molality,
+          iFactor: cfg.iFactor,
+          powerW: cfg.powerW,
+          ambientC: cfg.ambientC,
+          durationS: cfg.durationS,
+          steps: 240
+        });
+      }
+      const totals = calResult.totals;
+      $('advCalTemp').innerHTML = calResult.final.tempC.toFixed(1) + ' <small>°C</small>';
+      $('advCalQin').innerHTML = (totals.qInJ / 1000).toFixed(2) + ' <small>kJ</small>';
+      $('advCalQloss').innerHTML = (totals.qLossJ / 1000).toFixed(2) + ' <small>kJ</small>';
+      $('advCalQvap').innerHTML = (totals.qVapJ / 1000).toFixed(2) + ' <small>kJ</small>';
+      $('advCalQsens').innerHTML = (totals.qSensibleJ / 1000).toFixed(2) + ' <small>kJ</small>';
+      $('advCalResidual').innerHTML = (totals.energyBalanceJ / 1000).toFixed(3) + ' <small>kJ</small>';
+      $('advCalEvap').innerHTML = totals.evaporatedMl.toFixed(1) + ' <small>mL</small>';
+      $('advCalBp').innerHTML = totals.boilingPointC.toFixed(1) + ' <small>°C</small>';
+      const residualPct = totals.qInJ > 1 ? Math.abs(totals.energyBalanceJ) / totals.qInJ * 100 : 0;
+      $('advCalStatus').className = 'adv-status ' + (residualPct < 2 ? 'good' : 'warn');
+      $('advCalStatus').textContent = residualPct < 2
+        ? '能量账本闭合（残差 ' + residualPct.toFixed(2) + '%）；相变阶段温度停在沸点，体积按汽化焓减少。'
+        : '能量残差 ' + residualPct.toFixed(2) + '%，通常来自沸点附近的相变/体积截断；可缩短时长或降低功率。';
+      drawCalorimetry(calResult, cfg);
+    }
+
+    function drawCalorimetry(result, cfg) {
+      const canvas = $('advCalChart');
+      if (!canvas) return;
+      const box = canvas.parentElement.getBoundingClientRect();
+      const w = Math.max(320, box.width - 20 || 680), h = 240;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const pad = {l: 48, r: 20, t: 18, b: 30};
+      const x0 = pad.l, y0 = h - pad.b, x1 = w - pad.r, y1 = pad.t;
+      const samples = result.samples;
+      let lo = Math.min.apply(null, samples.map(s => s.tempC));
+      let hi = Math.max.apply(null, samples.map(s => s.tempC));
+      lo = Math.min(lo, cfg.ambientC) - 2;
+      hi = Math.max(hi, result.totals.boilingPointC) + 3;
+      const X = t => x0 + (t / Math.max(1, cfg.durationS)) * (x1 - x0);
+      const Y = t => y0 - (t - lo) / Math.max(1, hi - lo) * (y0 - y1);
+      ctx.font = '11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+      ctx.strokeStyle = 'rgba(0,0,0,.08)';
+      for (let i = 0; i <= 5; i++) {
+        const y = y0 - i * (y0 - y1) / 5;
+        ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+        ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'right';
+        ctx.fillText((lo + (hi - lo) * i / 5).toFixed(0), x0 - 7, y + 3);
+      }
+      for (let i = 0; i <= 5; i++) {
+        const t = cfg.durationS * i / 5, x = X(t);
+        ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y0); ctx.stroke();
+        ctx.fillStyle = '#8e8e93'; ctx.textAlign = 'center';
+        ctx.fillText(t.toFixed(0), x, y0 + 17);
+      }
+      const bpY = Y(result.totals.boilingPointC);
+      ctx.strokeStyle = 'rgba(255,159,10,.7)'; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(x0, bpY); ctx.lineTo(x1, bpY); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = '#5e5ce6'; ctx.lineWidth = 2.4; ctx.beginPath();
+      samples.forEach((s, i) => { const x = X(s.t), y = Y(s.tempC); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.stroke();
+      ctx.fillStyle = '#6e6e73'; ctx.textAlign = 'left';
+      ctx.fillText('温度 / °C', x0 - 4, y1 - 4);
+      ctx.textAlign = 'right'; ctx.fillText('时间 / s', x1, y0 + 27);
+    }
+
+    $('advCalRun').addEventListener('click', () => renderCalorimetry(true));
+    $('advCalRefresh').addEventListener('click', () => { calResult = null; renderCalorimetry(true); });
+    $('advCalBeaker').addEventListener('change', () => { calResult = null; renderCalorimetry(true); });
+    ['advCalPower', 'advCalDuration', 'advCalAmbient'].forEach(id => {
+      $(id).addEventListener('input', () => { calResult = null; });
+    });
+    $('advCalApply').addEventListener('click', () => {
+      if (!calResult) renderCalorimetry(true);
+      if (!calResult) return;
+      const cfg = calConfig();
+      const r = lab.setThermal ? lab.setThermal(cfg.idx, calResult.final.tempC, calResult.final.volumeMl) : null;
+      if (r) showToast('已把模拟末态写回烧杯 ' + String.fromCharCode(65 + cfg.idx));
+      renderCalorimetry(false);
+    });
+
     $('advThermoReaction').addEventListener('change', renderThermo);
+    $('advThermoActivity').addEventListener('change', renderThermo);
     $('advThermoBeaker').addEventListener('change', () => {
       const b = currentBeaker(number($('advThermoBeaker').value, 0));
       if (b) $('advThermoTemp').value = Math.round(b.temp || 25);
       renderThermo();
     });
     $('advThermoChartMode').addEventListener('change', renderThermo);
-    $('advThermoTemp').addEventListener('input', renderThermo);
+    $('advThermoTemp').addEventListener('input', () => { thermoTempHoldUntil=Date.now()+5000; renderThermo(); });
     $('advThermoApply').addEventListener('click', () => {
       const m = getThermoModel();
       const temp = clamp(number($('advThermoTemp').value, 25), 0, 100);
@@ -821,7 +993,7 @@
       thermoTimer = setInterval(() => {
         if (!modal.classList.contains('on') || activeTab !== 'thermo') return;
         const b = currentBeaker(number($('advThermoBeaker').value, 0));
-        if (b && document.activeElement !== $('advThermoTemp')) $('advThermoTemp').value = Math.round(b.temp || 25);
+        if (b && document.activeElement !== $('advThermoTemp') && Date.now() > thermoTempHoldUntil) $('advThermoTemp').value = Math.round(b.temp || 25);
         renderThermo();
       }, 900);
     }

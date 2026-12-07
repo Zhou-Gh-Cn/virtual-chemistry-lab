@@ -9,6 +9,7 @@ const EPS = 1e-9;
 const CW = 200, CH = 240;
 const BX = 28, BW = 144, BT = 44, BB = 206, BR = 16;
 const IX = BX + 6, IW = BW - 12, IT = BT + 8, IB = BB - 6;
+const THERMO = window.ChemThermo;
 
 /* DOM lookups are hot in the 60 fps path; keep connected nodes cached. */
 const DOM_CACHE = new Map();
@@ -736,11 +737,13 @@ function makeBeaker(i){
     vol:0, aq:{}, solids:{}, precip:{}, gas:{}, water:false, rev:0,
     ind:{litmus:0, phenol:0, starch:0},
     temp:25, heatKJ:0, heating:false, heatManual:false, heatLamp:false,
+    heatEnergy:{inJ:0,lossJ:0,chemJ:0,vapJ:0,sensibleJ:0},
+    boilPointC:100, ionicStrength:0, evaporatedMl:0, lastEvapUI:0,
     fizz:0, spawnAcc:0, amp:0, bubbles:[], splashes:[], solidPos:{},
     surfY:206, history:new Set(), seen:new Set(),
     steam:false, crystals:0, evapDone:false, lastVolUI:0,
     broken:false, breakAt:0, breakFlash:0, breakShards:null, dryHeat:0,
-    mirror:false, odor:'', lastRx:0, _phRev:-1, _phVol:-1, _ph:7,
+    mirror:false, odor:'', lastRx:0, _phRev:-1, _phVol:-1, _phTemp:-999, _ph:7,
     vis:{color:[185,225,240], alpha:0, targetColor:[185,225,240], targetAlpha:0},
     dpr:1, ctx:null, canvas:null, card:null
   };
@@ -762,6 +765,65 @@ function incM(obj,id,a){ if(a>EPS) obj[id]=(obj[id]||0)+a; }
 function decM(obj,id,a){ if(!obj[id]) return; obj[id]=Math.max(0,obj[id]-a); if(obj[id]<EPS) delete obj[id]; }
 function sumObj(obj){ let s=0; for(const k in obj) s+=obj[k]; return s; }
 
+function resetThermal(b){
+  b.heatKJ=0;
+  b.heatEnergy={inJ:0,lossJ:0,chemJ:0,vapJ:0,sensibleJ:0};
+  b.boilPointC=100;
+  b.ionicStrength=0;
+  b.evaporatedMl=0;
+  b.lastEvapUI=0;
+}
+
+/* ---------- 热力学状态 ---------- */
+function beakerSoluteMol(b){
+  let n=0;
+  for(const id in b.aq){
+    if(id==='H2O'||id==='H+'||id==='OH-') continue;
+    n+=b.aq[id]||0;
+  }
+  return n;
+}
+function beakerMolality(b){
+  const waterKg=Math.max(0.001,beakerMixingComposition(b).waterMl/1000);
+  return beakerSoluteMol(b)/waterKg;
+}
+function beakerIonFactor(b){
+  return 1+Math.min(4,(b.ionicStrength||0)*1.8);
+}
+function beakerMixingComposition(b){
+  const mol=b.aq||{};
+  return {
+    waterMl:Math.max(0,b.vol-(mol['C2H5OH']||0)*46.068/0.789-(mol['CH3OH']||0)*32.042/0.792-(mol['CH3COOH']||0)*60.052/1.049-(mol['CH3COCH3']||0)*58.08/0.784),
+    ethanolMl:(mol['C2H5OH']||0)*46.068/0.789,
+    methanolMl:(mol['CH3OH']||0)*32.042/0.792,
+    aceticMl:(mol['CH3COOH']||0)*60.052/1.049,
+    acetoneMl:(mol['CH3COCH3']||0)*58.08/0.784,
+    solutes:mol
+  };
+}
+function syncThermalState(b){
+  if(!THERMO) return;
+  b.ionicStrength=THERMO.ionicStrength(b.aq,b.vol);
+  b.boilPointC=THERMO.boilingPointC(beakerMolality(b),beakerIonFactor(b));
+}
+function applyThermalEnergy(b, extraJ){
+  if(!THERMO) return;
+  const r=THERMO.stepThermal({
+    tempC:b.temp, volumeMl:b.vol, solutes:b.aq,
+    molality:beakerMolality(b), iFactor:beakerIonFactor(b),
+    powerW:0, ambientC:25, extraHeatJ:extraJ,
+    minVolumeMl:beakerSoluteMol(b)>1e-6?0.4:0
+  },0);
+  b.temp=r.tempC;
+  b.vol=Math.max(0,r.volumeMl);
+  b.heatEnergy.chemJ+=(r.qChemJ||0);
+  b.heatEnergy.vapJ+=(r.qVapJ||0);
+  b.heatEnergy.sensibleJ+=(r.qSensibleJ||0);
+  if(r.evaporatedMl>0) b.evaporatedMl+=r.evaporatedMl;
+  b.boilPointC=r.boilingPointC;
+  syncThermalState(b);
+}
+
 function phaseGet(b,id,ph){
   if(ph==='s') return b.solids[id]||0;
   if(ph==='p') return b.precip[id]||0;
@@ -781,7 +843,6 @@ function addGas(b,id,mol){
   if(mol<=EPS) return;
   incM(b.gas,id,mol);
   b.fizz=Math.min(1.4,(b.fizz||0)+mol*420);
-  b.heatKJ+=mol*1.5;
   b.rev++;
 }
 function phaseGive(b,id,ph,a){
@@ -798,14 +859,14 @@ function phaseGive(b,id,ph,a){
 const PH_SKIP=new Set(['H+','OH-','CH3COO-','C6H5O-','C2H5O-','NH4+','CO3','HCO3','CO2']);
 function pHof(b){
   if(b.vol<=0) return 7;
-  // A beaker only changes pH after a chemistry mutation or a volume change.
-  if(b._phRev===b.rev && b._phVol===b.vol) return b._ph;
+  // A beaker only changes pH after a chemistry mutation, a volume change or a temperature change.
+  if(b._phRev===b.rev && b._phVol===b.vol && b._phTemp===b.temp) return b._ph;
   if(!sumObj(b.aq)){
-    b._phRev=b.rev; b._phVol=b.vol; b._ph=7;
+    b._phRev=b.rev; b._phVol=b.vol; b._phTemp=b.temp; b._ph=7;
     return 7;
   }
   const V=Math.max(b.vol,1)/1000;
-  const Kw=1e-14, KaAc=1.8e-5, KaPh=1.0e-10, KaNH4=5.6e-10;
+  const Kw=THERMO?THERMO.kwAt(b.temp):1e-14, KaAc=1.8e-5, KaPh=1.0e-10, KaNH4=5.6e-10;
   const Ka1=4.3e-7, Ka2=5.6e-11;
   let Q=0;
   for(const id in b.aq){
@@ -827,8 +888,8 @@ function pHof(b){
   }
   let lo=1e-14, hi=100;
   let flo=f(lo), fhi=f(hi);
-  if(flo>0 && fhi>0){ b._phRev=b.rev; b._phVol=b.vol; b._ph=14; return 14; }
-  if(flo<0 && fhi<0){ b._phRev=b.rev; b._phVol=b.vol; b._ph=0; return 0; }
+  if(flo>0 && fhi>0){ b._phRev=b.rev; b._phVol=b.vol; b._phTemp=b.temp; b._ph=14; return 14; }
+  if(flo<0 && fhi<0){ b._phRev=b.rev; b._phVol=b.vol; b._phTemp=b.temp; b._ph=0; return 0; }
   // Keep the original 90 geometric bisections: near pH 14 the root is ~1e-14 M,
   // so an absolute-width early exit would visibly bias the result.
   for(let k=0;k<90;k++){
@@ -837,8 +898,35 @@ function pHof(b){
   }
   const h=(lo+hi)/2;
   const value=Math.max(0,Math.min(14,-Math.log10(h)));
-  b._phRev=b.rev; b._phVol=b.vol; b._ph=value;
+  b._phRev=b.rev; b._phVol=b.vol; b._phTemp=b.temp; b._ph=value;
   return value;
+}
+function pHActivity(b){
+  if(!THERMO || b.vol<=0) return pHof(b);
+  const kw=THERMO.kwAt(b.temp);
+  const cOH=Math.max(0,(b.aq['OH-']||0)/(Math.max(b.vol,1)/1000));
+  let cH=Math.max(0,(b.aq['H+']||0)/(Math.max(b.vol,1)/1000));
+  if(cH<=1e-12) cH=cOH>1e-12?kw/cOH:Math.sqrt(kw);
+  const I=THERMO.ionicStrength(b.aq,b.vol);
+  const g=THERMO.activityCoefficient(I,1,b.temp,'davies');
+  return Math.max(0,Math.min(14,-Math.log10(Math.max(1e-14,g*cH))));
+}
+function thermoSnapshot(b){
+  syncThermalState(b);
+  const comp=beakerMixingComposition(b);
+  const I=b.ionicStrength||0;
+  const gamma=THERMO?THERMO.activityCoefficient(I,1,b.temp,'davies'):1;
+  const gammaMean=THERMO?THERMO.meanActivityCoefficient(I,1,1,b.temp,'davies'):1;
+  return {
+    temp:b.temp, vol:b.vol, I, gamma, gammaMean,
+    aH:b.vol>0?Math.pow(10,-pHActivity(b)):1e-7,
+    activityPH:pHActivity(b),
+    mixJ:THERMO?THERMO.heatOfMixingJ(comp):0,
+    solutionJ:THERMO?THERMO.solutionEnthalpyJ({solutes:b.aq}):0,
+    molality:beakerMolality(b), bp:b.boilPointC,
+    hv:THERMO?THERMO.latentHeatVaporizationJPerMol(b.temp):0,
+    energy:b.heatEnergy, evaporatedMl:b.evaporatedMl||0
+  };
 }
 
 /* ---------- 条件判断 ---------- */
@@ -884,6 +972,7 @@ function react(b, ev){
       }
       for(const [id,n,ph] of t.L) phaseTake(b,id,ph,n*ext);
       for(const [id,n,ph] of t.R) phaseGive(b,id,ph,n*ext);
+      // 注意：本文件 RX 表的 dH 是“放热量”正数；advanced-lab 的 ΔH 表则是热力学负值。
       if(t.dH) b.heatKJ += t.dH*ext;
       ev.add(t.id);
       hit=true;
@@ -1609,12 +1698,13 @@ function explodeBeaker(b, reason){
   b.breakFlash=1;
   b.breakShards=makeBreakShards();
   b.dryHeat=0;
-  b.heating=false; b.heatManual=false; b.heatLamp=false; b.heatKJ=0;
+  b.heating=false; b.heatManual=false; b.heatLamp=false;
+  resetThermal(b);
+  b._phTemp=-999;
   b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false; b.rev++;
   b.ind={litmus:0,phenol:0,starch:0}; b.solidPos={};
   b.temp=25; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
-  b.steam=false; b.crystals=0; b.evapDone=false; b.mirror=false; b.odor='';
-  b.history=new Set(); b.seen=new Set();
+  b.steam=false; b.crystals=0; b.evapDone=false; b.mirror=false; b.odor='';  b.history=new Set(); b.seen=new Set();
   if(b.card){
     b.card.classList.remove('heating','danger');
     b.card.classList.add('exploded','broken');
@@ -1638,9 +1728,31 @@ function stepBeaker(b, now, dt){
   }
   const wasTemp=b.temp;
   const wasVol=b.vol;
-  if(b.heating){
-    const heatRate=b.vol<=0.05 ? 16 : 10;
-    b.temp=Math.min(95, b.temp + dt*heatRate);
+  const hasSolutes=(sumObj(b.aq)+sumObj(b.solids)+sumObj(b.precip))>0.002;
+  if(THERMO){
+    const powerW=b.heating?((b.heatManual?1800:0)+(b.heatLamp?900:0)):0;
+    const thermal=THERMO.stepThermal({
+      tempC:b.temp, volumeMl:b.vol, solutes:b.aq,
+      molality:beakerMolality(b), iFactor:beakerIonFactor(b),
+      powerW:powerW, ambientC:25, extraHeatJ:b.heatKJ*1000,
+      minVolumeMl:hasSolutes?0.4:0
+    },dt);
+    b.heatKJ=0;
+    b.temp=thermal.tempC;
+    b.vol=Math.max(0,thermal.volumeMl);
+    b.boilPointC=thermal.boilingPointC;
+    b.heatEnergy.inJ+=thermal.qInJ||0;
+    b.heatEnergy.lossJ+=thermal.qLossJ||0;
+    b.heatEnergy.chemJ+=thermal.qChemJ||0;
+    b.heatEnergy.vapJ+=thermal.qVapJ||0;
+    b.heatEnergy.sensibleJ+=thermal.qSensibleJ||0;
+    if(thermal.evaporatedMl>0){
+      b.evaporatedMl+=thermal.evaporatedMl;
+      if(now-(b.lastEvapUI||0)>900){
+        b.lastEvapUI=now;
+        if(!b.evapDone) log(b,'水达到沸点并开始汽化，液相温度保持在沸点附近','','hi');
+      }
+    }
     if(b.vol<=0.05){
       b.dryHeat=(b.dryHeat||0)+dt;
       if(b.dryHeat>0.65 && b.temp>=88){
@@ -1650,7 +1762,27 @@ function stepBeaker(b, now, dt){
     }else{
       b.dryHeat=0;
     }
-    if(now-(b.lastRx||0)>480){
+    if(hasSolutes && b.vol<=0.41){
+      b.vol=0.4;
+      b.crystals=Math.max(b.crystals,0.72);
+      if(!b.evapDone){
+        b.evapDone=true;
+        log(b, '溶液已接近蒸干，杯底析出晶体', '', 'hi');
+        toast('烧杯 '+b.name+' 出现晶体');
+        checkTasks();
+      }
+    }else if(!hasSolutes && b.vol<=0.001){
+      b.vol=0; b.aq={}; b.rev++; b.water=false; b.crystals=0;
+      if(!b.evapDone){
+        b.evapDone=true;
+        log(b, '水已蒸干，烧杯恢复空杯', '', 'sys');
+      }
+    }else if(b.vol<12 && hasSolutes && b.crystals<0.2){
+      b.crystals=0.35;
+      log(b, '水分蒸发，溶液浓缩并开始析出晶体', '', 'hi');
+      checkTasks();
+    }
+    if(b.heating && now-(b.lastRx||0)>480){
       b.lastRx=now;
       const ev=new Set();
       react(b, ev);
@@ -1661,48 +1793,25 @@ function stepBeaker(b, now, dt){
         checkTasks();
       }
       updateAppearance(b);
+    }
+    syncThermalState(b);
+  }else{
+    // 极简回退：模块缺失时保持旧版演示行为。
+    if(b.heating){
+      b.temp=Math.min(95, b.temp + dt*10);
+    }else if(b.temp>25.01){
+      b.temp=Math.max(25, b.temp - dt*1.8);
+    }
+  }
+  b.steam=!!(b.heating && b.vol>0.4 && (b.temp>68 || b.temp>=b.boilPointC-0.1));
+  if(Math.abs(b.temp-wasTemp)>0.05 || Math.abs(b.vol-wasVol)>0.06 || b.steam){
+    if(now-(b.lastTempUI||0)>260){
+      b.lastTempUI=now;
+      if(Math.abs(b.vol-wasVol)>0.06) updateAppearance(b);
       updateCard(b);
       if(state.selected===b.id) renderInfo();
     }
-  }else if(b.temp>25.01){
-    b.temp=Math.max(25, b.temp - dt*1.8);
   }
-
-  if(b.heating && b.vol>0.01 && b.temp>58){
-    const rate=(0.55+Math.max(0,b.temp-60)*0.05)*dt;
-    const hasSolutes=(sumObj(b.aq)+sumObj(b.solids)+sumObj(b.precip))>0.002;
-    const nv=b.vol-rate;
-    if(nv<=0.45){
-      if(hasSolutes){
-        b.vol=0.4;
-        b.crystals=Math.max(b.crystals,0.72);
-        if(!b.evapDone){
-          b.evapDone=true;
-          log(b, '溶液已接近蒸干，杯底析出晶体', '', 'hi');
-          toast('烧杯 '+b.name+' 出现晶体');
-          checkTasks();
-        }
-      }else{
-        b.vol=0;
-        b.aq={};
-        b.rev++;
-        b.water=false;
-        b.crystals=0;
-        if(!b.evapDone){
-          b.evapDone=true;
-          log(b, '水已蒸干，烧杯恢复空杯', '', 'sys');
-        }
-      }
-    }else{
-      b.vol=nv;
-      if(nv<12 && hasSolutes && b.crystals<0.2){
-        b.crystals=0.35;
-        log(b, '水分蒸发，溶液浓缩并开始析出晶体', '', 'hi');
-        checkTasks();
-      }
-    }
-  }
-  b.steam=!!(b.heating && b.vol>0.4 && b.temp>68);
   if(Math.abs(b.temp-wasTemp)>0.05 || Math.abs(b.vol-wasVol)>0.06 || b.steam){
     if(now-(b.lastTempUI||0)>260){
       b.lastTempUI=now;
@@ -1860,10 +1969,16 @@ function logEvents(b, ev){
 }
 
 function applyHeat(b){
-  if(b.heatKJ>0.0001){
-    const dT=b.heatKJ*1000/(Math.max(30,b.vol)*4.18);
-    b.temp=Math.min(96, b.temp+dT);
+  if(Math.abs(b.heatKJ)>0.0001){
+    const qJ=b.heatKJ*1000;
     b.heatKJ=0;
+    if(THERMO){
+      applyThermalEnergy(b,qJ);
+    }else{
+      const dT=qJ/(Math.max(30,b.vol)*4.18);
+      b.temp=Math.min(96,b.temp+dT);
+    }
+    syncThermalState(b);
   }
 }
 
@@ -1875,6 +1990,7 @@ function addReagentTo(index, reagentId, amountOverride){
     toast('烧杯 '+b.name+' 已炸裂，先清洗或更换');
     return;
   }
+  const solutionBeforeAll=(THERMO && r.kind!=='liquid' && r.kind!=='gas')?THERMO.solutionEnthalpyJ({solutes:b.aq}):null;
 
   if(r.kind==='liquid'){
     const dose = amountOverride!=null ? amountOverride : (r.fixed ? r.dose : +(r.dose*state.doseScale).toFixed(1));
@@ -1882,7 +1998,9 @@ function addReagentTo(index, reagentId, amountOverride){
       toast('烧杯 '+b.name+' 已接近满杯');
       return;
     }
+    const mixBefore=THERMO?THERMO.heatOfMixingJ(beakerMixingComposition(b)):0;
     b.vol += dose;
+    b.rev++;
     b.crystals=0; b.evapDone=false; b.steam=false;
     if(!r.nowater && r.id!=='ethanol' && r.id!=='ch3cooh' && r.id!=='acetaldehyde' && r.formulaRaw!=='C2H5OH') b.water=true;
     if(r.aq){
@@ -1892,6 +2010,11 @@ function addReagentTo(index, reagentId, amountOverride){
     }
     if(r.ind){
       for(const key in r.ind) b.ind[key]=(b.ind[key]||0)+r.ind[key];
+    }
+    if(THERMO){
+      const mixAfter=THERMO.heatOfMixingJ(beakerMixingComposition(b));
+      const delta=mixAfter-mixBefore;
+      if(Math.abs(delta)>1e-6) b.heatKJ-=delta/1000;
     }
     log(b, '加入 '+dose+' mL '+r.name, '', 'add');
     splashBang(b, r.color);
@@ -1916,7 +2039,16 @@ function addReagentTo(index, reagentId, amountOverride){
   react(b, ev);
   checkSpecials(b, ev);
   logEvents(b, ev);
+  if(THERMO && solutionBeforeAll!=null && r.kind!=='liquid' && r.kind!=='gas'){
+    const onlyDissolve=ev.size>0 && Array.from(ev).every(k=>/dissolve|solution/i.test(k));
+    if(ev.size===0 || onlyDissolve){
+      const solutionAfter=THERMO.solutionEnthalpyJ({solutes:b.aq});
+      const dsol=solutionAfter-solutionBeforeAll;
+      if(Math.abs(dsol)>1e-6) b.heatKJ-=dsol/1000;
+    }
+  }
   applyHeat(b);
+  syncThermalState(b);
   updateAppearance(b);
 
   b.history = b.history || new Set();
@@ -1953,7 +2085,7 @@ function emptyBeaker(b){
   const wasBroken=!!b.broken;
   b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false; b.rev++;
   b.ind={litmus:0,phenol:0,starch:0};
-  b.temp=25; b.heatKJ=0; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
+  b.temp=25; resetThermal(b); b._phTemp=-999; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
   b.solidPos={}; b.history=new Set(); b.seen=new Set();
   b.mirror=false; b.odor=''; b.lastRx=0;
   b.steam=false; b.crystals=0; b.evapDone=false;
@@ -2098,7 +2230,7 @@ function pourBeaker(from,dst){
   b.temp=oldDstVol+amount>0.1 ? ((oldDstTemp*oldDstVol)+(src.temp*amount))/(oldDstVol+amount) : src.temp;
   if(src.vol<=0.05){
     src.vol=0; src.aq={}; src.solids={}; src.precip={}; src.gas={}; src.water=false; src.rev++;
-    src.ind={litmus:0,phenol:0,starch:0}; src.mirror=false; src.crystals=0; src.steam=false; src.temp=25;
+    src.ind={litmus:0,phenol:0,starch:0}; src.mirror=false; src.crystals=0; src.steam=false; src.temp=25; src._phTemp=-999; resetThermal(src);
   }
 
   const ev=new Set();
@@ -2106,6 +2238,7 @@ function pourBeaker(from,dst){
   checkSpecials(b, ev);
   logEvents(b, ev);
   applyHeat(b);
+  syncThermalState(src); syncThermalState(b);
   ev.forEach(function(k){ b.history.add(k); state.history.add(k); });
   updateAppearance(src);
   updateAppearance(b);
@@ -4799,7 +4932,7 @@ function resetAll(){
     const b=state.beakers[i];
     b.vol=0; b.aq={}; b.solids={}; b.precip={}; b.gas={}; b.water=false; b.rev++;
     b.ind={litmus:0,phenol:0,starch:0};
-    b.temp=25; b.heatKJ=0; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
+    b.temp=25; resetThermal(b); b._phTemp=-999; b.heating=false; b.heatManual=false; b.heatLamp=false; b.fizz=0; b.bubbles=[]; b.splashes=[]; b.amp=0;
     b.solidPos={}; b.history=new Set(); b.seen=new Set();
     b.mirror=false; b.odor=''; b.lastRx=0;
     b.steam=false; b.crystals=0; b.evapDone=false;
@@ -5030,10 +5163,27 @@ window.__lab={
     const b=state.beakers[i];
     if(!b) return null;
     b.temp=Math.max(0,Math.min(120,Number(t)||25));
-    b.heating=false; b.heatManual=false; b.heatLamp=false; b.heatKJ=0;
+    b.heating=false; b.heatManual=false; b.heatLamp=false;
+    resetThermal(b); b.temp=Math.max(0,Math.min(120,Number(t)||25));
     b.steam=b.vol>0 && b.temp>=78;
-    sync();
+    b._phTemp=-999;
+    syncThermalState(b);
+    updateAppearance(b); updateCard(b); if(state.selected===b.id) renderInfo();
     return b.temp;
+  },
+  setThermal:function(i,t,ml){
+    const b=state.beakers[i];
+    if(!b) return null;
+    b.temp=Math.max(0,Math.min(120,Number(t)||25));
+    if(ml!=null) b.vol=Math.max(0,Math.min(MAX_VOL,Number(ml)||0));
+    b.heating=false; b.heatManual=false; b.heatLamp=false;
+    resetThermal(b);
+    b.temp=Math.max(0,Math.min(120,Number(t)||25));
+    b.steam=b.vol>0 && b.temp>=78;
+    b._phTemp=-999;
+    syncThermalState(b);
+    updateAppearance(b); updateCard(b); if(state.selected===b.id) renderInfo();
+    return {temp:b.temp,vol:b.vol};
   },
   reagents:REAGENTS,
   reagent:function(id){ return REAGENT_BY_ID[id]||null; },
@@ -5043,6 +5193,8 @@ window.__lab={
   explode:function(i){ explodeBeaker(state.beakers[i], '手动触发'); },
   dose:function(s){ state.doseScale=s; syncDoseButtons(); },
   pH:function(i){ return pHof(state.beakers[i]); },
+  pHActivity:function(i){ return pHActivity(state.beakers[i]); },
+  thermo:function(i){ return thermoSnapshot(state.beakers[i]); },
   react:react,
   cond:condOK,
   RX:RX,

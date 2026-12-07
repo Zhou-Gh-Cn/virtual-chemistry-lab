@@ -1,5 +1,5 @@
 /* 由 scripts/build.mjs 生成；请修改 src/sw.template.js。 */
-const CACHE = 'virtual-chemistry-lab-v131-98c8a89b';
+const CACHE = 'virtual-chemistry-lab-v140-9284ac5e';
 const ASSETS = [
   "./index.html",
   "./manifest.webmanifest",
@@ -13,8 +13,9 @@ const ASSETS = [
   "./css/advanced.css?v=f9b74ec5",
   "./js/stage3d.bundle.js?v=6e8c70a3",
   "./js/reagent-catalog.js?v=2bce13ee",
-  "./js/app.js?v=a4d7fb6d",
-  "./js/advanced-lab.js?v=8d1a5520",
+  "./js/thermo.js?v=ffe2a79a",
+  "./js/app.js?v=b64c802c",
+  "./js/advanced-lab.js?v=b08ccbfd",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-maskable-192.png",

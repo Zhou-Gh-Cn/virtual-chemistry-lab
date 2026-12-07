@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import re
 import shutil
 import sys
@@ -202,10 +203,15 @@ def cmd_check(args: argparse.Namespace) -> int:
             errors.append("web/sw.js 缺少缓存版本")
 
         for ref, digest in asset_refs(html):
-            if not (WEB_INDEX.parent / ref).is_file():
+            path = WEB_INDEX.parent / ref
+            if not path.is_file():
                 errors.append(f"资源不存在: {ref}")
             if not digest:
                 errors.append(f"资源缺少指纹: {ref}")
+            elif path.is_file():
+                actual = hashlib.sha1(path.read_bytes()).hexdigest()[:8]
+                if digest != actual:
+                    errors.append(f"资源指纹不匹配: {ref} ({digest} != {actual})")
 
     if errors:
         print("VERSION CHECK: FAIL")

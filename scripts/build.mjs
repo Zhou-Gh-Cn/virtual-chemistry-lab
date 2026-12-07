@@ -19,7 +19,7 @@ const JS_OUT = join(WEB, "js");
 const CSS_OUT = join(WEB, "css");
 const VERSION = (await readFile(join(ROOT, "VERSION"), "utf8")).trim();
 
-const STATIC_JS = ["app.js", "reagent-catalog.js", "advanced-lab.js"];
+const STATIC_JS = ["thermo.js", "app.js", "reagent-catalog.js", "advanced-lab.js"];
 const CSS_FILES = (await readdir(join(SRC, "css")))
   .filter((name) => name.endsWith(".css"))
   .sort();
@@ -140,7 +140,7 @@ async function writeServiceWorker(index) {
     "./icons/icon-maskable-512.png",
     "./icons/icon-180.png"
   ];
-  const cacheInput = VERSION + "\n" + assets.join("\n");
+  const cacheInput = VERSION + "\n" + sha(Buffer.from(index.html)) + "\n" + assets.join("\n");
   const cacheName = `virtual-chemistry-lab-v${VERSION.replace(/\./g, "")}-${sha(cacheInput)}`;
   const sw = template
     .replace("__CACHE__", cacheName)
