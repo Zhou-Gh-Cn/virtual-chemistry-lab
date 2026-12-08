@@ -32,6 +32,8 @@ def _strip_pwa(html: str) -> str:
     html = re.sub(r"\s*<!-- PWA-SW -->.*?<!-- /PWA-SW -->", "", html, flags=re.S)
     html = re.sub(r'\s*<link\s+rel="(?:prefetch|preload)"[^>]*>\s*', "\n", html)
     html = re.sub(r'\s*<link\s+rel="manifest"[^>]*>\s*', "\n", html)
+    # 单文件离线包不携带 icons/ 目录，移除会指向缺失文件的图标引用。
+    html = re.sub(r'\s*<link\s+rel="(?:icon|apple-touch-icon|mask-icon)"[^>]*>\s*', "\n", html)
     return html
 
 

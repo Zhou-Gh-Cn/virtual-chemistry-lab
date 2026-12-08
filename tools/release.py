@@ -53,6 +53,7 @@ ANDROID_MANIFEST = (
 )
 RELEASE_DIR = ROOT / "release"
 ARCHIVE_DIR = RELEASE_DIR / "archive"
+PACKAGE_README = RELEASE_DIR / "README-四种应用包.txt"
 
 
 def next_version(current: str, part: str) -> str:
@@ -134,6 +135,32 @@ def sync_version(new: str, bump_android_code: bool = False) -> list[str]:
     if readme2 != readme:
         write_text(README, readme2)
         changed.append("README.md")
+
+    if PACKAGE_README.exists():
+        package_readme = read_text(PACKAGE_README)
+        package_readme2 = re.sub(
+            r"(发布包说明（v)\d+\.\d+\.\d+(）)",
+            rf"\g<1>{new}\g<2>",
+            package_readme,
+        )
+        package_readme2 = re.sub(
+            r"(四端安装包（均为 v)\d+\.\d+\.\d+(）)",
+            rf"\g<1>{new}\g<2>",
+            package_readme2,
+        )
+        package_readme2 = re.sub(
+            r"(VirtualChemistryLab-(?:Windows|Android|PWA|Offline)-v)\d+\.\d+\.\d+",
+            rf"\g<1>{new}",
+            package_readme2,
+        )
+        package_readme2 = re.sub(
+            r"(releases/tag/v)\d+\.\d+\.\d+",
+            rf"\g<1>{new}",
+            package_readme2,
+        )
+        if package_readme2 != package_readme:
+            write_text(PACKAGE_README, package_readme2)
+            changed.append("release/README-四种应用包.txt")
     return changed
 
 
@@ -194,6 +221,18 @@ def cmd_check(args: argparse.Namespace) -> int:
 
         match = re.search(r"当前版本：\*\*v([^*]+)\*\*", read_text(README))
         expect("README 当前版本", match.group(1) if match else "")
+
+        if PACKAGE_README.exists():
+            package_readme = read_text(PACKAGE_README)
+            match = re.search(r"发布包说明（v([^）]+)）", package_readme)
+            expect("发布包说明标题", match.group(1) if match else "")
+            for asset_version in re.findall(
+                r"VirtualChemistryLab-(?:Windows|Android|PWA|Offline)-v(\d+\.\d+\.\d+)",
+                package_readme,
+            ):
+                expect("发布包说明资产", asset_version)
+            for link_version in re.findall(r"releases/tag/v(\d+\.\d+\.\d+)", package_readme):
+                expect("发布包说明 Release 链接", link_version)
 
         if not changelog_has(version):
             errors.append(f"CHANGELOG.md 缺少 [{version}] 条目")

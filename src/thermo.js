@@ -242,7 +242,9 @@
     var qChem = extra;
     var qLoss = 0.62 * (temp - ambient) * dtv; // 有符号：低于环境时从环境吸热
     var qVap = 0;
+    var qVent = 0;
     var evapMl = 0;
+    var minVolumeReached = false;
     var bp = boilingPointC(s.molality, s.iFactor);
     var minVolume = Math.max(0, finite(s.minVolumeMl, 0));
     var net = qIn + qChem - qLoss;
@@ -253,7 +255,7 @@
     if (vol <= 1e-9) {
       // 空烧：热量只提高杯体温度，交给上层做炸裂判定。
       temp = clamp(temp + net / 80, -20, 600);
-      return {tempC: temp, volumeMl: 0, evaporatedMl: 0, qInJ: qIn, qLossJ: qLoss, qVapJ: 0, qChemJ: qChem, qSensibleJ: 80 * (temp - tempStart), atBoiling: false, boilingPointC: bp};
+      return {tempC: temp, volumeMl: 0, evaporatedMl: 0, qInJ: qIn, qLossJ: qLoss, qVapJ: 0, qVentJ: 0, qChemJ: qChem, qSensibleJ: 80 * (temp - tempStart), atBoiling: false, dry: true, boilingPointC: bp};
     }
 
     if (temp < bp - 1e-9) {
@@ -284,10 +286,17 @@
         var nEvap = net / hv;
         var maxEvap = Math.max(0, vol - minVolume) / 18.015;
         nEvap = Math.min(nEvap, maxEvap);
+        var capped = nEvap >= maxEvap - 1e-12;
         evapMl = nEvap * 18.015;
         vol = Math.max(0, vol - evapMl);
         qVap = nEvap * hv;
         if (evapMl <= 0) qVap = 0;
+        // 蒸干或浓缩到最小体积后，剩余热量不再有液体吸收，按逸散计，避免能量账本出现缺口。
+        var leftover = net - qVap;
+        if (leftover > 1e-9 && (capped || vol <= 1e-9)) {
+          qVent += leftover;
+          if (vol > 1e-9) minVolumeReached = true;
+        }
       }
     }
 
@@ -298,9 +307,12 @@
       qInJ: qIn,
       qLossJ: qLoss,
       qVapJ: qVap,
+      qVentJ: qVent,
       qChemJ: qChem,
       qSensibleJ: capStart * (temp - tempStart),
       atBoiling: temp >= bp - 1e-6,
+      dry: vol <= 1e-9,
+      minVolumeReached: minVolumeReached,
       boilingPointC: bp
     };
   }
@@ -320,7 +332,7 @@
     var power = clamp(finite(o.powerW, 1800), 0, 5000);
     var ambient = clamp(finite(o.ambientC, 25), -20, 60);
     var samples = [];
-    var totals = {qInJ: 0, qLossJ: 0, qVapJ: 0, qChemJ: 0, qSensibleJ: 0, evaporatedMl: 0, maxTempC: s.tempC, boilingPointC: boilingPointC(s.molality, s.iFactor)};
+    var totals = {qInJ: 0, qLossJ: 0, qVapJ: 0, qVentJ: 0, qChemJ: 0, qSensibleJ: 0, evaporatedMl: 0, maxTempC: s.tempC, boilingPointC: boilingPointC(s.molality, s.iFactor), dry: false, minVolumeReached: false};
     var soluteMol = 0;
     for (var sid in s.solutes) {
       if (sid === 'H2O' || sid === 'H+' || sid === 'OH-') continue;
@@ -336,16 +348,20 @@
         totals.qInJ += r.qInJ;
         totals.qLossJ += r.qLossJ;
         totals.qVapJ += r.qVapJ;
+        totals.qVentJ += r.qVentJ || 0;
         totals.qChemJ += r.qChemJ;
         totals.qSensibleJ += r.qSensibleJ;
         totals.evaporatedMl += r.evaporatedMl;
         totals.maxTempC = Math.max(totals.maxTempC, r.tempC);
         totals.boilingPointC = r.boilingPointC;
+        totals.minVolumeReached = totals.minVolumeReached || !!r.minVolumeReached;
+        if (s.volumeMl <= 1e-9) totals.dry = true;
       }
       samples.push({t: t, tempC: s.tempC, volumeMl: s.volumeMl});
+      if (totals.dry) break;
     }
-    totals.energyBalanceJ = totals.qInJ + totals.qChemJ - totals.qLossJ - totals.qVapJ - totals.qSensibleJ;
-    return {samples: samples, totals: totals, final: {tempC: s.tempC, volumeMl: s.volumeMl}};
+    totals.energyBalanceJ = totals.qInJ + totals.qChemJ - totals.qLossJ - totals.qVapJ - totals.qVentJ - totals.qSensibleJ;
+    return {samples: samples, totals: totals, final: {tempC: s.tempC, volumeMl: s.volumeMl, dry: totals.dry, minVolumeReached: totals.minVolumeReached}};
   }
 
   var api = {

@@ -11,6 +11,13 @@ const BX = 28, BW = 144, BT = 44, BB = 206, BR = 16;
 const IX = BX + 6, IW = BW - 12, IT = BT + 8, IB = BB - 6;
 const THERMO = window.ChemThermo;
 
+/* 0 °C 是合法温度，不能用逻辑或把它当成缺省值。 */
+function clampTempC(v){
+  if(v === '' || v == null) return 25;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.min(120, n)) : 25;
+}
+
 /* DOM lookups are hot in the 60 fps path; keep connected nodes cached. */
 const DOM_CACHE = new Map();
 function $(id){
@@ -737,7 +744,7 @@ function makeBeaker(i){
     vol:0, aq:{}, solids:{}, precip:{}, gas:{}, water:false, rev:0,
     ind:{litmus:0, phenol:0, starch:0},
     temp:25, heatKJ:0, heating:false, heatManual:false, heatLamp:false,
-    heatEnergy:{inJ:0,lossJ:0,chemJ:0,vapJ:0,sensibleJ:0},
+    heatEnergy:{inJ:0,lossJ:0,chemJ:0,vapJ:0,ventJ:0,sensibleJ:0},
     boilPointC:100, ionicStrength:0, evaporatedMl:0, lastEvapUI:0,
     fizz:0, spawnAcc:0, amp:0, bubbles:[], splashes:[], solidPos:{},
     surfY:206, history:new Set(), seen:new Set(),
@@ -767,7 +774,7 @@ function sumObj(obj){ let s=0; for(const k in obj) s+=obj[k]; return s; }
 
 function resetThermal(b){
   b.heatKJ=0;
-  b.heatEnergy={inJ:0,lossJ:0,chemJ:0,vapJ:0,sensibleJ:0};
+  b.heatEnergy={inJ:0,lossJ:0,chemJ:0,vapJ:0,ventJ:0,sensibleJ:0};
   b.boilPointC=100;
   b.ionicStrength=0;
   b.evaporatedMl=0;
@@ -816,8 +823,16 @@ function applyThermalEnergy(b, extraJ){
   },0);
   b.temp=r.tempC;
   b.vol=Math.max(0,r.volumeMl);
+  if(b.vol<=0.001 && b.water){
+    b.vol=0; b.aq={}; b.water=false; b.crystals=0; b.rev++;
+    if(!b.evapDone){
+      b.evapDone=true;
+      log(b, '水已蒸干，烧杯恢复空杯', '', 'sys');
+    }
+  }
   b.heatEnergy.chemJ+=(r.qChemJ||0);
   b.heatEnergy.vapJ+=(r.qVapJ||0);
+  b.heatEnergy.ventJ+=(r.qVentJ||0);
   b.heatEnergy.sensibleJ+=(r.qSensibleJ||0);
   if(r.evaporatedMl>0) b.evaporatedMl+=r.evaporatedMl;
   b.boilPointC=r.boilingPointC;
@@ -1745,6 +1760,7 @@ function stepBeaker(b, now, dt){
     b.heatEnergy.lossJ+=thermal.qLossJ||0;
     b.heatEnergy.chemJ+=thermal.qChemJ||0;
     b.heatEnergy.vapJ+=thermal.qVapJ||0;
+    b.heatEnergy.ventJ+=thermal.qVentJ||0;
     b.heatEnergy.sensibleJ+=thermal.qSensibleJ||0;
     if(thermal.evaporatedMl>0){
       b.evaporatedMl+=thermal.evaporatedMl;
@@ -1771,7 +1787,7 @@ function stepBeaker(b, now, dt){
         toast('烧杯 '+b.name+' 出现晶体');
         checkTasks();
       }
-    }else if(!hasSolutes && b.vol<=0.001){
+    }else if(!hasSolutes && b.vol<=0.001 && wasVol>0.001){
       b.vol=0; b.aq={}; b.rev++; b.water=false; b.crystals=0;
       if(!b.evapDone){
         b.evapDone=true;
@@ -4300,7 +4316,7 @@ function sampleVessel(a, amount){
   const take=Math.min(amount,b.vol);
   a.vol=take;
   a.sample={color:(b.vis.targetColor||b.vis.color).slice(), label:describeBeaker(b), vol:take};
-  a.water=b.water; a.temp=Math.min(40,b.temp||25); a.steam=false; a.boiling=false; a.residue=false;
+  a.water=b.water; a.temp=Math.min(40,b.temp==null?25:b.temp); a.steam=false; a.boiling=false; a.residue=false;
   a.heatManual=false; a.heating=false; a.heatLamp=false;
   renderApparatus(); renderInfo();
   log(null,'用'+EQUIP_BY_ID[a.kind].name+'从烧杯 '+b.name+' 取 '+take.toFixed(0)+' mL 样品','','sys');
@@ -5162,9 +5178,9 @@ window.__lab={
   setTemp:function(i,t){
     const b=state.beakers[i];
     if(!b) return null;
-    b.temp=Math.max(0,Math.min(120,Number(t)||25));
+    b.temp=clampTempC(t);
     b.heating=false; b.heatManual=false; b.heatLamp=false;
-    resetThermal(b); b.temp=Math.max(0,Math.min(120,Number(t)||25));
+    resetThermal(b); b.temp=clampTempC(t);
     b.steam=b.vol>0 && b.temp>=78;
     b._phTemp=-999;
     syncThermalState(b);
@@ -5174,11 +5190,22 @@ window.__lab={
   setThermal:function(i,t,ml){
     const b=state.beakers[i];
     if(!b) return null;
-    b.temp=Math.max(0,Math.min(120,Number(t)||25));
-    if(ml!=null) b.vol=Math.max(0,Math.min(MAX_VOL,Number(ml)||0));
+    b.temp=clampTempC(t);
+    if(ml!=null){
+      const wasVol=b.vol, wasWater=b.water;
+      b.vol=Math.max(0,Math.min(MAX_VOL,Number(ml)||0));
+      const mix=beakerMixingComposition(b);
+      if(b.vol<=0.001 && wasVol>0.001 && wasWater){
+        b.vol=0; b.aq={}; b.crystals=0; b.water=false; b.evapDone=true;
+        log(b, '水已蒸干，烧杯恢复空杯', '', 'sys');
+      }else{
+        b.water=b.vol>0.001 ? (b.water || (beakerSoluteMol(b)<=1e-6 && mix.waterMl>=b.vol-1e-6)) : false;
+      }
+      b.rev++;
+    }
     b.heating=false; b.heatManual=false; b.heatLamp=false;
     resetThermal(b);
-    b.temp=Math.max(0,Math.min(120,Number(t)||25));
+    b.temp=clampTempC(t);
     b.steam=b.vol>0 && b.temp>=78;
     b._phTemp=-999;
     syncThermalState(b);
