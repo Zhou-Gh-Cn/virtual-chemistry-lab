@@ -1,10 +1,10 @@
-# v1.4.1 扩展审计记录（量热／相变与高级面板）
+# v1.4.1 扩展审计记录（已并入 v1.4.2）
 
 ## 结论
 
-本轮在 v1.4.1 已发布包的基础上继续审计，修复了热力学曲线重绘、量热蒸干与浓缩能量账本、0 °C 温度传递、纯有机物水标记、状态区读屏播报、离线单文件图标引用、发布说明版本校验等问题。当前源码可构建，核心数值模型、桌面高级面板、412 px 移动端、30 个教材预设和离线单文件均通过回归。
+本轮在 v1.4.1 已发布包的基础上继续审计，修复了热力学曲线重绘、量热蒸干与浓缩能量账本、0 °C 温度传递、纯有机物水标记、状态区读屏播报、离线单文件图标引用、发布说明版本校验等问题。这些修复已随 **v1.4.2** 正式发布。
 
-> 当前 `VERSION` 仍为 `1.4.1`。本记录描述的是发布后修复，不等于已生成新的四端正式包，也未推送 GitHub Release 或 Pages。
+> v1.4.2 四端包、GitHub Release 与 Pages 已发布；当前 Service Worker 缓存为 `virtual-chemistry-lab-v142-f84cac1c`。
 
 ## 本轮修复
 
@@ -23,7 +23,7 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| `npm run build` | 通过，Service Worker 缓存 `virtual-chemistry-lab-v141-6a15a227` |
+| `npm run build` | 通过，v1.4.1 审计构建缓存 `virtual-chemistry-lab-v141-6a15a227`；v1.4.2 发布缓存 `virtual-chemistry-lab-v142-f84cac1c` |
 | 热力学／量热模型 | 末温 100 °C、最终体积 67.1 mL、蒸发 32.9 mL、残差 0%；γ=0.7816、混合焓 -687.1 J、hv25 44565 J/mol、Kw100 9.297e-13 |
 | 浓缩能量账本 | 残差 0%、逸散 170769.5 J、最终体积 0.4 mL、`minVolumeReached=true` |
 | 高级面板桌面回归 | 458 张试剂卡、195 个危险角标、0 控制台错误；滴定等当点 25.0 mL、量热 100.0 °C / 18.00 kJ / 0.000 kJ |
@@ -37,13 +37,13 @@
 
 ## 未决事项
 
-- 是否将版本号提升到 `1.4.2` 并重建 Windows / Android / PWA / Offline 四端正式包。
-- 是否把本轮修复提交到 `release/_build/repo-sync`、推送 GitHub Release 和 Pages。
-- 最新 APK 尚未在真实 MuMu／Android WebView 上复测；当前验证覆盖桌面浏览器与移动视口。
+- 最新 APK 尚未在真实 MuMu／Android WebView 上复测；当前验证覆盖桌面浏览器、移动视口与 APK 静态签名。
 - 达到 0.4 mL 最小体积后，`beakerMolality()` 仍会随体积下降而升高，极端情况下可能给出过高沸点；是否加教学上限或改用饱和溶液模型尚未决定。
 
 ## 验收产物
 
+- v1.4.2 Release：https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.4.2
+- 线上 Pages：https://zhou-gh-cn.github.io/virtual-chemistry-lab/
 - 离线审计包：`release/_build/audit-stage/VirtualChemistryLab-Offline-v1.4.1-audit.html`
-- 最终构建：`web/`（缓存 `6a15a227`）
-- 移动端截图与 JSON：`release/_build/v141-mobile-*.png`、`release/_build/v141-mobile-check.json`
+- 最终构建：`web/`（缓存 `v142-f84cac1c`）
+- 移动端截图与 JSON：`release/_build/v141-mobile-*.png`、`release/_build/live-v142-mobile-*.png`
