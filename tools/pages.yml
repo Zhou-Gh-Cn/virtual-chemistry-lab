@@ -27,6 +27,7 @@ jobs:
           cp -R icons /tmp/site/
           cp -R models /tmp/site/
           cp -R licenses /tmp/site/
+          cp privacy.html /tmp/site/
           cp manifest.webmanifest /tmp/site/
           cp sw.js /tmp/site/
           touch /tmp/site/.nojekyll
@@ -39,6 +40,6 @@ jobs:
           git checkout --orphan gh-pages-sync
           git rm -rf .
           cp -R /tmp/site/. .
-          git add index.html css js icons models licenses manifest.webmanifest sw.js .nojekyll
+          git add index.html privacy.html css js icons models licenses manifest.webmanifest sw.js .nojekyll
           git commit -m "Publish virtual chemistry lab [skip ci]"
           git push -f origin HEAD:gh-pages

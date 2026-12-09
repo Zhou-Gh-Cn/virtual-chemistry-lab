@@ -180,6 +180,7 @@ async function writeServiceWorker(index, modelFiles) {
 
   const assets = [
     "./index.html",
+    "./privacy.html",
     "./manifest.webmanifest",
     ...localRefs,
     ...glbFiles.map((file) => "./models/" + file.name),

@@ -1,7 +1,8 @@
 /* 由 scripts/build.mjs 生成；请修改 src/sw.template.js。 */
-const CACHE = 'virtual-chemistry-lab-v151-268c59c0';
+const CACHE = 'virtual-chemistry-lab-v151-b57a1bbf';
 const ASSETS = [
   "./index.html",
+  "./privacy.html",
   "./manifest.webmanifest",
   "./css/base.css?v=b9805b9b",
   "./css/layout.css?v=78b20ecb",

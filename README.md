@@ -51,6 +51,10 @@
 
 https://zhou-gh-cn.github.io/virtual-chemistry-lab/
 
+## 应用商店
+
+Android release 签名包、隐私政策、商店文案与审核说明已整理在 `store/`；Android Gradle 工程在 `android/`。当前 release 包使用独立正式证书，`versionCode` 为 20，可直接用于国内安卓商店提交；Google Play 需要先把 `targetSdk` 升到 36。
+
 ## 目录结构
 
 ```text
