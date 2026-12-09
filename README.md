@@ -3,6 +3,8 @@
 面向初中化学教学的多文件 3D 实验台：在暗色实验台上自由摆放烧杯和器材，加入试剂后实时观察颜色、气泡、沉淀、温度与 pH 变化。
 
 > 当前版本：**v1.5.1** ｜ [网页版](https://zhou-gh-cn.github.io/virtual-chemistry-lab/) ｜ [Windows / Android / PWA / 离线包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.5.1)
+>
+> **当前分发口径（D 方案）**：这是一个个人学习/课堂教学演示用的非商业版本，不提交应用商店、不收费、不做商业分发。240 项历史试剂数据仍保留，但不属于 MIT 授权范围；详见 `NONCOMMERCIAL.md`、`NOTICE` 和 `COPYRIGHT_AUDIT.md`。
 
 运行版位于 `web/index.html`；根目录的 `虚拟化学实验室.html` 是旧单文件备份，不再作为主入口。
 
@@ -53,7 +55,7 @@ https://zhou-gh-cn.github.io/virtual-chemistry-lab/
 
 ## 应用商店
 
-Android release 签名包、隐私政策、商店文案与审核说明已整理在 `store/`；Android Gradle 工程在 `android/`。当前 release 包使用独立正式证书，`versionCode` 为 20，可直接用于国内安卓商店提交；Google Play 需要先把 `targetSdk` 升到 36。
+当前选择 **D 方案：非商业版本**，保留 240 项历史数据，只作个人学习/课堂教学分发，不提交应用商店、不收费。`store/` 与 `release/store/` 里的签名包、商店文案和截图仅作历史归档，不再作为当前发行渠道。若以后要商业上架，先按 `COPYRIGHT_AUDIT.md` 处理 240 项数据，再重新构建和审核。
 
 ## 目录结构
 
@@ -95,6 +97,7 @@ src/
 COPYRIGHT_AUDIT.md      版权、教材对齐与扩展试剂来源说明
 THIRD_PARTY_NOTICES.md  第三方组件许可证
 NOTICE                  非 MIT 文件与历史试剂数据声明
+NONCOMMERCIAL.md        当前 D 方案的非商业分发说明
 licenses/               发行包内随附的许可证、NOTICE 与完整免责声明
 ```
 

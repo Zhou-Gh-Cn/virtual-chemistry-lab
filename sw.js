@@ -1,5 +1,5 @@
 /* 由 scripts/build.mjs 生成；请修改 src/sw.template.js。 */
-const CACHE = 'virtual-chemistry-lab-v151-56d5a271';
+const CACHE = 'virtual-chemistry-lab-v151-noncommercial1';
 const ASSETS = [
   "./index.html",
   "./privacy.html",
@@ -30,6 +30,7 @@ const ASSETS = [
   "./icons/icon-180.png",
   "./licenses/LICENSE",
   "./licenses/NOTICE",
+  "./licenses/NONCOMMERCIAL.md",
   "./licenses/THIRD_PARTY_NOTICES.md",
   "./licenses/COPYRIGHT_AUDIT.md",
   "./licenses/DISCLAIMER.md"

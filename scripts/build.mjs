@@ -27,7 +27,7 @@ const MODEL_SRC = join(SRC, "models", "assets");
 const MODEL_OUT = join(WEB, "models");
 const LICENSE_SRC = join(ROOT, "licenses");
 const LICENSE_OUT = join(WEB, "licenses");
-const LICENSE_FILES = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "COPYRIGHT_AUDIT.md", "DISCLAIMER.md"];
+const LICENSE_FILES = ["LICENSE", "NOTICE", "NONCOMMERCIAL.md", "THIRD_PARTY_NOTICES.md", "COPYRIGHT_AUDIT.md", "DISCLAIMER.md"];
 
 const sha = (data) => createHash("sha1").update(data).digest("hex").slice(0, 8);
 const sizeKb = (bytes) => (bytes / 1024).toFixed(1);

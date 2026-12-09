@@ -4,6 +4,11 @@ Copyright (c) 2026 Zhou-Gh-Cn
 Unless otherwise stated, the source code and the original interface/3D assets
 in this repository are licensed under the MIT License in LICENSE.
 
+This distribution is a non-commercial edition intended for personal study and
+classroom demonstration. It is not submitted to app stores and is not offered
+for sale. This is a distribution policy, not a retroactive change to the MIT
+license for code already released.
+
 The following are NOT covered by the MIT License:
 
 1. src/reagent-catalog.js — the first compact data block (`字` / `液字` / `气字`,
