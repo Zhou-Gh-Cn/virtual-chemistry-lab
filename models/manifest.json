@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "src/models/*.model.js",
-  "generatedAt": "2026-12-09T12:17:45.119Z",
+  "generatedAt": "2026-12-09T12:51:45.684Z",
   "models": [
     {
       "id": "tube",

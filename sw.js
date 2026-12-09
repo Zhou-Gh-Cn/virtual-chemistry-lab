@@ -1,5 +1,5 @@
 /* 由 scripts/build.mjs 生成；请修改 src/sw.template.js。 */
-const CACHE = 'virtual-chemistry-lab-v151-b57a1bbf';
+const CACHE = 'virtual-chemistry-lab-v151-56d5a271';
 const ASSETS = [
   "./index.html",
   "./privacy.html",
