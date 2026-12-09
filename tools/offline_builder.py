@@ -34,6 +34,12 @@ def _strip_pwa(html: str) -> str:
     html = re.sub(r'\s*<link\s+rel="manifest"[^>]*>\s*', "\n", html)
     # 单文件离线包不携带 icons/ 目录，移除会指向缺失文件的图标引用。
     html = re.sub(r'\s*<link\s+rel="(?:icon|apple-touch-icon|mask-icon)"[^>]*>\s*', "\n", html)
+    # 单文件里没有 models/ 目录；关闭 GLB 加载，让运行时直接用源码模型。
+    html = re.sub(
+        r'<meta\s+name="vcl-glb-assets"[^>]*>',
+        '<meta name="vcl-glb-assets" content="0">',
+        html,
+    )
     return html
 
 

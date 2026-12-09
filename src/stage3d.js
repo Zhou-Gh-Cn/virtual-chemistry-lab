@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildAppModel, modelIds } from './models/index.js';
+import { loadAppGlb, prepareAppGlbScene } from './models/glb.js';
 
 /* ============================================================
    实时 3D 实验台
@@ -1373,11 +1375,22 @@ function initStage(profile) {
   const appGroup = new THREE.Group();
   scene.add(appGroup);
   const appModels = new Map();
+  const glbScenes = new Map();
+  let glbWarmPromise = null;
   let appSig = '';
 
   function addAppLabel(g, text, y, cls) {
     return addLabel(g, text, y, cls);
   }
+
+  const appModelCtx = {
+    Q,
+    mats: {
+      glassMat, glassShellMat, glassEdgeMat, waterMat, metalMat,
+      darkMetalMat, whiteMat, plasticWhite, rubberMat, safetyRed
+    },
+    makeGasMaterial
+  };
 
   function buildApp(a) {
     const g = new THREE.Group();
@@ -1385,7 +1398,16 @@ function initStage(profile) {
     let labelY = 1.6;
     let hitW = 0.9, hitH = 1.4, hitD = 0.8;
 
-    if (kind === 'lamp') {
+    const glbRaw = glbScenes.get(kind);
+    let custom = glbRaw ? prepareAppGlbScene(glbRaw, kind, appModelCtx) : null;
+    const modelSource = custom ? 'glb' : 'js';
+    if (!custom) custom = buildAppModel(kind, appModelCtx);
+    if (custom) {
+      g.add(custom.group);
+      Object.assign(g.userData, custom.group.userData || {});
+      labelY = custom.labelY;
+      hitW = custom.hitW; hitH = custom.hitH; hitD = custom.hitD;
+    } else if (kind === 'lamp') {
       const base = cyl(0.46, 0.49, 0.09, 48, rubberMat); base.position.y = 0.045; g.add(base);
       const baseRing = torus(0.465, 0.012, metalMat, 48); baseRing.rotation.x = Math.PI / 2; baseRing.position.y = 0.09; g.add(baseRing);
       const body = lathe([[0.02, 0.02], [0.36, 0.02], [0.43, 0.16], [0.42, 0.48], [0.33, 0.66], [0.2, 0.73], [0.16, 0.8], [0.17, 0.84]], 48);
@@ -1511,37 +1533,6 @@ function initStage(profile) {
       const liq = cyl(0.4, 0.32, 0.035, 40, waterMat); liq.position.y = 0.11; liq.visible = false; liq.userData.base = 0.11; g.add(liq);
       g.userData.liquid = liq;
       labelY = 0.55; hitW = 1.0; hitH = 0.5; hitD = 1.0;
-    } else if (kind === 'crucible') {
-      const cup = cyl(0.33, 0.28, 0.38, 40, new THREE.MeshPhysicalMaterial({ color: 0xe8edf1, roughness: 0.45, metalness: 0.05 })); cup.position.y = 0.22; g.add(cup);
-      const rim = torus(0.33, 0.025, metalMat, 36); rim.rotation.x = Math.PI / 2; rim.position.y = 0.41; g.add(rim);
-      const lid = cyl(0.34, 0.33, 0.045, 36, new THREE.MeshPhysicalMaterial({ color: 0xe0e7ec, roughness: 0.35 })); lid.position.y = 0.44; lid.visible = !!a.lid; g.add(lid);
-      g.userData.lid = lid;
-      labelY = 0.62; hitW = 0.8; hitH = 0.6; hitD = 0.8;
-    } else if (kind === 'tube') {
-      const t = cyl(0.16, 0.13, 1.15, 36, glassMat); t.position.y = 0.62; t.renderOrder = 4; g.add(t);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.145, 28, 20), glassMat); ball.position.y = 0.06; ball.scale.y = 0.8; ball.renderOrder = 4; g.add(ball);
-      const rim = torus(0.16, 0.012, glassEdgeMat, 40); rim.rotation.x = Math.PI / 2; rim.position.y = 1.2; rim.renderOrder = 5; g.add(rim);
-      const liq = cyl(0.135, 0.12, 0.78, 32, waterMat); liq.position.y = 0.39; liq.visible = false; g.add(liq);
-      g.userData.liquid = liq; labelY = 1.5; hitW = 0.4; hitH = 1.45; hitD = 0.4;
-    } else if (kind === 'flask') {
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.46, 48, 32), glassMat); ball.position.y = 0.55; ball.renderOrder = 4; g.add(ball);
-      const ballShell = new THREE.Mesh(new THREE.SphereGeometry(0.465, 32, 20), glassShellMat); ballShell.position.y = 0.55; ballShell.renderOrder = 7; g.add(ballShell);
-      const neck = cyl(0.16, 0.18, 0.65, 36, glassMat); neck.position.y = 1.0; neck.renderOrder = 4; g.add(neck);
-      const rim = torus(0.16, 0.012, glassEdgeMat, 40); rim.rotation.x = Math.PI / 2; rim.position.y = 1.33; rim.renderOrder = 5; g.add(rim);
-      const liq = new THREE.Mesh(new THREE.SphereGeometry(0.4, 40, 24, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48), waterMat);
-      liq.position.y = 0.55; liq.visible = false; g.add(liq);
-      g.userData.liquid = liq; g.userData.liquidSphere = true; labelY = 1.55; hitW = 0.98; hitH = 1.5; hitD = 0.98;
-    } else if (kind === 'conical') {
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.62, 1.12, 48, 1, true), glassMat);
-      body.position.y = 0.62; body.renderOrder = 4; g.add(body);
-      const bodyShell = new THREE.Mesh(new THREE.CylinderGeometry(0.174, 0.624, 1.12, 40, 1, true), glassShellMat);
-      bodyShell.position.y = 0.62; bodyShell.renderOrder = 7; g.add(bodyShell);
-      const neck = cyl(0.17, 0.18, 0.25, 36, glassMat); neck.position.y = 1.3; neck.renderOrder = 4; g.add(neck);
-      const bottom = cyl(0.62, 0.62, 0.03, 48, glassMat); bottom.position.y = 0.06; bottom.renderOrder = 4; g.add(bottom);
-      const rim = torus(0.17, 0.012, glassEdgeMat, 40); rim.rotation.x = Math.PI / 2; rim.position.y = 1.43; rim.renderOrder = 5; g.add(rim);
-      const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.5, 0.55, 40), waterMat);
-      liq.position.y = 0.34; liq.visible = false; g.add(liq);
-      g.userData.liquid = liq; labelY = 1.65; hitW = 1.3; hitH = 1.55; hitD = 1.3;
     } else if (kind === 'sepfunnel') {
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 32), glassMat);
       bulb.position.y = 0.46; bulb.scale.set(1, 1.12, 1); bulb.renderOrder = 4; g.add(bulb);
@@ -1579,22 +1570,6 @@ function initStage(profile) {
       const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.05, 0.62, 16), waterMat);
       liq.position.y = 0.35; liq.visible = false; g.add(liq); g.userData.liquid = liq;
       labelY = 1.48; hitW = 0.86; hitH = 1.48; hitD = 0.86;
-    } else if (kind === 'gasjar') {
-      const jar = cyl(0.55, 0.55, 1.25, 48, glassMat); jar.position.y = 0.68; jar.renderOrder = 4; g.add(jar);
-      const bottom = cyl(0.55, 0.55, 0.03, 48, glassMat); bottom.position.y = 0.06; bottom.renderOrder = 4; g.add(bottom);
-      const rim = torus(0.56, 0.015, glassEdgeMat, 48); rim.rotation.x = Math.PI / 2; rim.position.y = 1.32; rim.renderOrder = 5; g.add(rim);
-      for (let k = 0; k < 4; k++) {
-        const mark = torus(0.552, 0.003, new THREE.MeshBasicMaterial({ color: 0xd7f2fa, transparent: true, opacity: 0.58 }), 32);
-        mark.rotation.x = Math.PI / 2; mark.position.y = 0.35 + k * 0.24; mark.renderOrder = 6; g.add(mark);
-      }
-      const cover = box(0.64, 0.018, 0.64, new THREE.MeshPhysicalMaterial({
-        color: 0xd9f2fb, transparent: true, opacity: 0.22, roughness: 0.06,
-        envMapIntensity: 2.0, clearcoat: 1, depthWrite: false
-      }), 0.01);
-      cover.position.set(0.02, 1.37, 0); cover.rotation.z = 0.035; cover.renderOrder = 6; g.add(cover);
-      const gas = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.05, 40, 1, true), makeGasMaterial());
-      gas.position.y = 0.66; gas.visible = false; g.add(gas);
-      g.userData.gas = gas; labelY = 1.62; hitW = 1.18; hitH = 1.45; hitD = 1.18;
     } else if (kind === 'stopper') {
       const stopperMat = new THREE.MeshStandardMaterial({ color: 0x2b2a2e, roughness: 0.94, metalness: 0.02 });
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.34, 32), stopperMat);
@@ -1622,12 +1597,6 @@ function initStage(profile) {
         const cap = cyl(0.032, 0.035, 0.05, 12, plasticWhite); cap.position.set(x, 0.28, 0); g.add(cap);
       }
       labelY = 1.3; hitW = 1.65; hitH = 1.25; hitD = 0.65;
-    } else if (kind === 'trough') {
-      const outer = box(1.85, 0.62, 1.35, metalMat, 0.08); outer.position.y = 0.32; g.add(outer);
-      const inner = box(1.65, 0.12, 1.15, new THREE.MeshStandardMaterial({ color: 0x6f8797, roughness: 0.28, metalness: 0.65 }), 0.05); inner.position.y = 0.58; g.add(inner);
-      const water = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.05), new THREE.MeshPhysicalMaterial({ color: 0x91d5e2, transparent: true, opacity: 0.44, roughness: 0.08, depthWrite: false }));
-      water.rotation.x = -Math.PI / 2; water.position.y = 0.62; g.add(water); g.userData.water = water;
-      labelY = 0.95; hitW = 1.95; hitH = 0.9; hitD = 1.45;
     } else if (kind === 'cylinder') {
       const base = box(0.58, 0.1, 0.58, whiteMat, 0.04); base.position.y = 0.05; g.add(base);
       const baseFoot = torus(0.23, 0.015, metalMat, 32); baseFoot.rotation.x = Math.PI / 2; baseFoot.position.y = 0.105; g.add(baseFoot);
@@ -1721,6 +1690,7 @@ function initStage(profile) {
     g.userData.type = 'app';
     g.userData.uid = a.uid;
     g.userData.kind = kind;
+    g.userData.modelSource = modelSource;
     g.userData.label = lbl;
     appGroup.add(g);
     appModels.set(a.uid, { group: g, kind, def: lab.appDefs[kind], labelY, label: lbl, hitW, hitD, bump: 0, bumpCd: 0 });
@@ -1737,6 +1707,20 @@ function initStage(profile) {
     });
     // delivery tubes drawn as global curves
     updateDelivery(true);
+  }
+
+  function warmAppGlbs() {
+    if (glbWarmPromise) return glbWarmPromise;
+    glbWarmPromise = Promise.all(modelIds.map((kind) => {
+      return loadAppGlb(kind).then((raw) => {
+        if (raw) glbScenes.set(kind, raw);
+      });
+    })).then(() => {
+      // 首屏先显示 JS 模型；GLB 到齐后整批替换，避免逐个闪变。
+      if (glbScenes.size) rebuildApps();
+      return { loaded: Array.from(glbScenes.keys()), total: modelIds.length };
+    });
+    return glbWarmPromise;
   }
 
   const deliveryGroup = new THREE.Group();
@@ -2939,6 +2923,9 @@ function initStage(profile) {
     scene, camera, renderer, labelRenderer, THREE,
     beakers: beakerModels,
     apps: appModels,
+    models: modelIds,
+    modelAssets: () => ({ loaded: Array.from(glbScenes.keys()), total: modelIds.length }),
+    modelAssetsReady: null,
     engine: stageProfile,
     quality: Q,
     resize,
@@ -2949,6 +2936,7 @@ function initStage(profile) {
       controls.update();
     }
   };
+  window.__stage3d.modelAssetsReady = warmAppGlbs();
   renderer.domElement.addEventListener('webglcontextlost', function (event) {
     event.preventDefault();
     document.body.classList.remove('stage3d-ready');

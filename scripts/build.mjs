@@ -7,7 +7,7 @@
  */
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile, copyFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +23,8 @@ const STATIC_JS = ["thermo.js", "app.js", "reagent-catalog.js", "advanced-lab.js
 const CSS_FILES = (await readdir(join(SRC, "css")))
   .filter((name) => name.endsWith(".css"))
   .sort();
+const MODEL_SRC = join(SRC, "models", "assets");
+const MODEL_OUT = join(WEB, "models");
 
 const sha = (data) => createHash("sha1").update(data).digest("hex").slice(0, 8);
 const sizeKb = (bytes) => (bytes / 1024).toFixed(1);
@@ -83,6 +85,27 @@ async function buildStyles() {
   }
 }
 
+/** GLB 是运行时资产，不经过 esbuild；单独复制到 web/models 并加入 SW 清单。 */
+async function buildModelAssets() {
+  await mkdir(MODEL_OUT, { recursive: true });
+  const names = (await readdir(MODEL_SRC))
+    .filter((name) => name.endsWith(".glb") || name === "manifest.json")
+    .sort();
+  if (!names.some((name) => name.endsWith(".glb"))) {
+    throw new Error("没有找到 GLB；先运行 npm run build:models");
+  }
+  const files = [];
+  for (const name of names) {
+    const src = join(MODEL_SRC, name);
+    const dst = join(MODEL_OUT, name);
+    await copyFile(src, dst);
+    const bytes = (await stat(dst)).size;
+    files.push({ name, bytes });
+    console.log(`models/${name}: ${sizeKb(bytes)} KB`);
+  }
+  return files;
+}
+
 /** 给 index.html 里的本地 css/js 加上内容摘要，避免版本号靠手工维护。 */
 async function stampIndex() {
   const indexPath = join(WEB, "index.html");
@@ -123,24 +146,31 @@ async function stampIndex() {
 }
 
 /** 用 index.html 的实际资源顺序生成缓存清单，防止 SW 与页面脱节。 */
-async function writeServiceWorker(index) {
+async function writeServiceWorker(index, modelFiles) {
   const template = await readFile(join(SRC, "sw.template.js"), "utf8");
   const localRefs = [];
   for (const match of index.html.matchAll(/(?:href|src)="(\.\/(?:css|js)\/[^"?]+(?:\?v=[^"]*)?)"/g)) {
     if (!localRefs.includes(match[1])) localRefs.push(match[1]);
   }
 
+  const glbFiles = modelFiles.filter((file) => file.name.endsWith(".glb"));
+  const modelHashes = [];
+  for (const file of glbFiles) {
+    modelHashes.push(file.name + ":" + sha(await readFile(join(MODEL_OUT, file.name))));
+  }
+
   const assets = [
     "./index.html",
     "./manifest.webmanifest",
     ...localRefs,
+    ...glbFiles.map((file) => "./models/" + file.name),
     "./icons/icon-192.png",
     "./icons/icon-512.png",
     "./icons/icon-maskable-192.png",
     "./icons/icon-maskable-512.png",
     "./icons/icon-180.png"
   ];
-  const cacheInput = VERSION + "\n" + sha(Buffer.from(index.html)) + "\n" + assets.join("\n");
+  const cacheInput = VERSION + "\n" + sha(Buffer.from(index.html)) + "\n" + assets.join("\n") + "\n" + modelHashes.join("\n");
   const cacheName = `virtual-chemistry-lab-v${VERSION.replace(/\./g, "")}-${sha(cacheInput)}`;
   const sw = template
     .replace("__CACHE__", cacheName)
@@ -151,8 +181,9 @@ async function writeServiceWorker(index) {
 
 await buildScripts();
 await buildStyles();
+const modelFiles = await buildModelAssets();
 const index = await stampIndex();
-const cacheName = await writeServiceWorker(index);
+const cacheName = await writeServiceWorker(index, modelFiles);
 console.log(`static assets: ${index.refs.size} fingerprinted`);
 console.log(`service worker cache: ${cacheName}`);
 console.log(`build complete: ${relative(ROOT, WEB)}/ (v${VERSION})`);

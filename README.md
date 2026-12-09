@@ -2,7 +2,7 @@
 
 面向初中化学教学的多文件 3D 实验台：在暗色实验台上自由摆放烧杯和器材，加入试剂后实时观察颜色、气泡、沉淀、温度与 pH 变化。
 
-> 当前版本：**v1.4.2** ｜ [网页版](https://zhou-gh-cn.github.io/virtual-chemistry-lab/) ｜ [Windows / Android / PWA / 离线包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.4.2)
+> 当前版本：**v1.5.0** ｜ [网页版](https://zhou-gh-cn.github.io/virtual-chemistry-lab/) ｜ [Windows / Android / PWA / 离线包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.5.0)
 
 运行版位于 `web/index.html`；根目录的 `虚拟化学实验室.html` 是旧单文件备份，不再作为主入口。
 
@@ -77,7 +77,13 @@ src/
   app.js                UI/化学引擎可读源码
   reagent-catalog.js    扩展试剂目录可读源码
   advanced-lab.js       高级实验可读源码
-  stage3d.js            3D 场景源码
+  stage3d.js            3D 场景源码、材质、拾取与动画
+  models/               可独立维护的器材 3D 模型
+    kit.js              共用的几何构建辅助函数
+    index.js            模型注册表，按器材 kind 引用
+    glb.js              GLB 加载、动态部件绑定与失败回退
+    assets/             六种器材的 GLB 资产与 manifest.json
+    *.model.js          试管、烧瓶、集气瓶、坩埚等独立模型源码
   sw.template.js        Service Worker 模板（构建时注入缓存清单）
   css/*.css             CSS 分层源码
 COPYRIGHT_AUDIT.md      版权、教材对齐与扩展试剂来源说明

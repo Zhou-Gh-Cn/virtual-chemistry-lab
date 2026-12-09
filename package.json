@@ -1,13 +1,14 @@
 {
   "name": "virtual-chemistry-lab",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Real-time 3D virtual chemistry lab built with Three.js",
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node tools/build-models.mjs && node scripts/build.mjs",
     "build:web": "node scripts/build.mjs",
-    "build:3d": "node scripts/build-3d.mjs"
+    "build:3d": "node tools/build-models.mjs && node scripts/build-3d.mjs",
+    "build:models": "node tools/build-models.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

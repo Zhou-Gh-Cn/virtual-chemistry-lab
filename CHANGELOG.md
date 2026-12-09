@@ -4,6 +4,39 @@
 
 日志按发布时间从新到旧排列；正式版本在前，开发阶段构建档案在文末。
 
+## [1.5.0] - 2026-12-09
+
+**六种器材完成 GLB 资产化：源码模型仍是唯一几何来源，构建时导出独立资产，运行时按器材类型加载，失败回退源码模型；四端包重新发布。**
+
+### 3D 器材模型拆分
+
+- 新增 `src/models/`：把试管、圆底烧瓶、锥形瓶、集气瓶、坩埚、水槽的几何从 `stage3d.js` 拆成独立 `*.model.js` 文件。
+- 新增 `src/models/index.js` 模型注册表；`buildApp()` 按器材 `kind` 引用模型，未注册的器材继续使用原有内联实现。
+- 模型文件只描述几何、尺寸、标签高度和 `userData` 动态部件；材质、拾取、阴影和动画仍由 `stage3d.js` 统一管理。
+- 新增 `src/models/kit.js` 共用 `cyl / torus / box / sphere / plane` 辅助函数，模型上下文通过 `ctx.mats` 注入共享材质。
+
+### GLB 资产化
+
+- 新增 `tools/build-models.mjs`，从 `src/models/*.model.js` 导出六个独立 `.glb` 到 `src/models/assets/`，并生成 `manifest.json`。
+- 新增 `src/models/glb.js`：HTTP/HTTPS 下按器材 `kind` 异步加载 GLB，首屏先显示 JS 模型，资产到齐后整批替换；GLB 加载失败自动回退到 JS 模型。
+- GLB 中的 `liquid / gas / lid / water` 节点重新绑定到 `group.userData`，液体颜色、体积、气体透明度和坩埚盖/水槽显隐继续由状态驱动。
+- GLB 材质名映射回 `stage3d.js` 的共享材质，保留玻璃 Fresnel、液体材质独立 clone 和透明排序。
+- `scripts/build.mjs` 复制 GLB 到 `web/models/`，加入 Service Worker 缓存清单和缓存指纹；`npm run build` 会先生成 GLB。
+- `file://` 本地目录（包括 Windows 桌面壳和 Android WebView）改用 XHR + `GLTFLoader.parse()` 读取本地 GLB；单文件离线版通过 `<meta name="vcl-glb-assets" content="0">` 关闭 GLB，直接使用源码模型，不发起无效请求。
+- `src/models/*.model.js` 增加稳定节点名和 `labelY / hitW / hitH / hitD` 元数据；`src/models/index.js` 的 `modelMeta()` 返回 GLB 路径，供加载器按器材类型引用。
+
+### 构建与发布
+
+- 版本号升级到 `1.5.0`，Android `versionCode` 18；Windows、Android、PWA、离线单文件四端包使用同一份 `web/` 重建。
+- `npm run build` 现在先执行 `node tools/build-models.mjs` 再构建 Web；`npm run build:3d` 也生成 GLB 并复制到 `web/models/`。
+
+### 验证
+
+- 六个 GLB 均为 glTF 2.0，网格数 `4 / 5 / 6 / 9 / 3 / 3`，原始总大小约 590 KB。
+- HTTP 桌面场景 9 个器材、81 个网格，全部使用 GLB，0 运行时异常、0 控制台错误；液体、气体、坩埚盖、水槽水面动态状态全部通过。
+- PWA Service Worker 缓存包含六个 GLB，断网重载后仍能加载；桌面 `file://` 目录通过 XHR 加载六种 GLB。
+- 移动端 412×915 回归通过：458 张试剂卡、0 裂图、0 控制台错误。
+
 ## [1.4.2] - 2026-12-08
 
 **修复量热蒸干／浓缩能量账本、热力学图表重绘与高级面板可访问性；四端包重新发布。**
