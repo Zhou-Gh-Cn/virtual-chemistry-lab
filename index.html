@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#0b141b" />
+<title>虚拟化学实验室 · Virtual Chemistry Lab</title>
+<meta name="app-version" content="1.5.1">
+<meta name="vcl-glb-assets" content="1">
+<!-- PWA -->
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="prefetch" href="./sw.js">
+<!-- /PWA -->
+<link rel="stylesheet" href="./css/base.css?v=b9805b9b">
+<link rel="stylesheet" href="./css/layout.css?v=78b20ecb">
+<link rel="stylesheet" href="./css/shelf.css?v=69e700c3">
+<link rel="stylesheet" href="./css/bench.css?v=81068028">
+<link rel="stylesheet" href="./css/panels.css?v=42e6b29e">
+<link rel="stylesheet" href="./css/responsive.css?v=f6b7be64">
+<link rel="stylesheet" href="./css/theme.css?v=797a3c97">
+<link rel="stylesheet" href="./css/advanced.css?v=ba7158d0">
+<link rel="preload" href="./js/stage3d.bundle.js?v=ae5a797b" as="script">
+
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M9.2 3.2h5.6M10.2 3.4v5.4L4.9 18.1c-.7 1.3.2 2.9 1.7 2.9h10.8c1.5 0 2.4-1.6 1.7-2.9L13.8 8.8V3.4" stroke="url(#lg)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M7.8 14.4c1.4-1 2.3.9 3.7 0s2.3.9 3.7 0 2.3.9 3.7 0" stroke="#45d6bf" stroke-width="1.2" stroke-linecap="round" opacity=".85"/>
+          <defs><linearGradient id="lg" x1="4" y1="2" x2="20" y2="22"><stop stop-color="#8fd8ff"/><stop offset="1" stop-color="#45d6bf"/></linearGradient></defs>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.5.1</span></div>
+        <p>VIRTUAL CHEMISTRY LAB</p>
+      </div>
+    </div>
+    <div class="head-note"><span class="dot"></span>30 个实验预设 · 458 种试剂 · 24 件器材 · 滴定 / 热力学 / 量热</div>
+    <div class="head-actions">
+      <button id="reportBtn" class="btn ghost" type="button">实验报告</button>
+      <button id="templateBtn" class="btn ghost" type="button">实验预设 30</button>
+      <button id="helpBtn" class="btn ghost" type="button">实验说明</button>
+      <button id="resetBtn" class="btn" type="button">重置实验台</button>
+    </div>
+  </header>
+
+  <main>
+    <aside id="shelf" class="panel">
+      <div class="panel-head">
+        <div class="shelf-tabs" role="group" aria-label="试剂与器材切换">
+          <button type="button" class="stab on" data-tab="reagent" aria-pressed="true">试剂</button>
+          <button type="button" class="stab" data-tab="equip" aria-pressed="false">器材</button>
+        </div>
+        <span class="en" id="shelfEn">REAGENTS</span>
+      </div>
+      <div class="shelf-tools" id="shelfTools">
+        <input id="shelfSearch" class="shelf-search" type="search" placeholder="搜索试剂 / 分子式" aria-label="搜索试剂" autocomplete="off" />
+        <div class="shelf-cats" id="shelfCats"></div>
+      </div>
+      <div class="reagent-list" id="reagentList"></div>
+      <div class="equip-list" id="equipList"></div>
+    </aside>
+
+    <section id="bench">
+      <div class="bench-top">
+        <span class="tag"><i></i>实验桌面 · LAB DESK</span>
+        <div class="bench-right">
+          <div class="dose-ctrl">
+            <span>加样</span>
+            <button type="button" data-dose="0.5" aria-label="每次加入 10 mL" aria-pressed="false">10</button>
+            <button type="button" data-dose="1" class="on" aria-label="每次加入 20 mL" aria-pressed="true">20</button>
+            <button type="button" data-dose="1.5" aria-label="每次加入 30 mL" aria-pressed="false">30</button>
+            <em>mL</em>
+          </div>
+          <button id="modeBtn" class="render-btn" type="button">重置视角</button>
+          <span class="mode">拖拽布置</span>
+        </div>
+      </div>
+      <div class="desk" id="desk" role="group" aria-describedby="deskStatus">
+        <div class="desk-mat"></div>
+        <svg class="assembly-links" id="assemblyLinks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="desk-apparatus" id="deskApparatus"></div>
+        <div class="beakers" id="beakers"></div>
+        <div class="beaker-attach-layer" id="beakerAttachLayer"></div>
+        <div class="tube-layer" id="tubeLayer"></div>
+        <div class="tube-port-layer" id="tubePortLayer"></div>
+        <div id="stage3d" class="stage3d" role="region" aria-label="3D 实验台">
+          <div class="stage3d-actions" id="stage3dActions"></div>
+          <div class="stage3d-hint">拖拽旋转视角 · 拖动器材 · 导管两端拖发光圆环连接 · 火柴可点燃出气口</div>
+        </div>
+        <div class="desk-caption">
+          <span class="desk-status" id="deskStatus">桌面布置 · 点击器材互动</span>
+          <i></i>
+          <span>导管两端可连接烧杯、集气瓶、水槽或试管 · 火柴点燃出气口</span>
+        </div>
+      </div>
+      <div class="bench-foot">
+        <span>拖动试剂到烧杯</span><i></i>
+        <span>点燃酒精灯加热</span><i></i>
+        <span>点击器材查看/操作</span>
+        <span class="safety-note">⚠ 安全提示：化学实验有风险，现实操作勿模仿</span>
+      </div>
+    </section>
+
+    <aside id="side">
+      <section class="side-panel tasks">
+        <div class="panel-head">
+          <h2>实验任务</h2>
+          <span class="en">MISSIONS</span>
+        </div>
+        <div id="taskList"></div>
+        <div id="taskLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+      </section>
+
+      <section class="side-panel info">
+        <div class="panel-head">
+          <h2>体系数据</h2>
+          <span class="en" id="infoWho">BEAKER A</span>
+        </div>
+        <div class="info-grid">
+          <div class="kv"><div class="k">体积</div><div class="v" id="iVol">0 mL</div></div>
+          <div class="kv"><div class="k">温度</div><div class="v" id="iTemp">25.0 °C</div></div>
+          <div class="kv"><div class="k">pH</div><div class="v" id="iPh">7.00</div></div>
+          <div class="kv"><div class="k">状态</div><div class="v small" id="iState">空烧杯</div></div>
+        </div>
+        <div class="chips" id="iChips"></div>
+        <div class="app-controls" id="iControls"></div>
+      </section>
+
+      <section class="side-panel logbox">
+        <div class="panel-head">
+          <h2>实验记录</h2>
+          <button class="log-clear" id="logClear" type="button">清空</button>
+        </div>
+        <div id="logList" role="log" aria-label="实验记录"></div>
+        <div id="logLive" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<nav class="mobile-nav" aria-label="移动端快捷导航">
+  <a href="#bench">实验台</a>
+  <a href="#shelf">试剂器材</a>
+  <a href="#side">任务数据</a>
+</nav>
+
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="blastFlash" aria-hidden="true"></div>
+
+<div id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" aria-hidden="true">
+  <div class="help-card" tabindex="-1">
+    <div id="firstRunGate" class="first-run-gate">
+      <h3>第一次使用请先确认</h3>
+      <div class="sub">SAFETY · AGE · PRIVACY</div>
+      <ul>
+        <li><b>这是虚拟实验：</b>不能替代真实实验操作；现实实验必须在教师或监护人指导下进行。</li>
+        <li><b>不要模仿：</b>不要模仿加热、混合、爆炸、玻璃炸裂等效果。</li>
+        <li><b>未模拟不等于安全：</b>应用里没有反应，不代表现实中不会反应。</li>
+        <li><b>隐私：</b>不收集个人信息；实验状态只保存在本机；不主动上传实验数据，Android 版未申请网络权限。</li>
+      </ul>
+      <div class="first-run-age" role="radiogroup" aria-label="年龄确认">
+        <label><input type="radio" name="ageGate" value="adult"> 我已年满 14 周岁</label>
+        <label><input type="radio" name="ageGate" value="minor"> 我未满 14 周岁，已在监护人陪同下使用</label>
+      </div>
+      <p class="first-run-fine">继续即表示你已阅读并理解上述提示。完整免责声明、隐私说明和开源许可见“关于”。</p>
+      <button id="firstRunAccept" class="btn primary" type="button" disabled>请先选择年龄</button>
+    </div>
+    <div id="helpMain">
+    <h3 id="helpTitle">怎么玩</h3>
+    <div class="sub">HOW TO USE</div>
+    <ul>
+      <li><b>加试剂：</b>从左侧试剂架拖一瓶到烧杯；也可以先点试剂、再点烧杯。试剂架支持搜索与分类。</li>
+      <li><b>器材：</b>左侧切到「器材」，可按反应、加热、收集、支撑、辅助筛选，也能搜索名称或规格；拖酒精灯、铁架台、试管、集气瓶、水槽、量筒、温度计等到桌面。点击器材互动，按住可挪位置。</li>
+      <li><b>专用器材：</b>分液漏斗、三颈烧瓶和长颈漏斗已加入器材库；分液漏斗/三颈烧瓶可取样，长颈漏斗先在试剂架选液体再取液，点第二次放入选中烧杯。</li>
+      <li><b>实验预设：</b>右上角「实验预设 30」提供 30 个人教版九年级教材重点实验，按基本操作、气体制备、物质性质、酸碱盐、金属分类，卡片标注教材章节，支持搜索；载入会清空当前桌面。</li>
+      <li><b>实验报告：</b>右上角「实验报告」汇总已完成任务、已发生的配平方程式、三只烧杯数据和最近操作记录，可导出 Markdown。</li>
+      <li><b>高级实验：</b>右上角「高级实验」打开滴定曲线、热力学/动力学、量热/相变与危险试剂四个面板；滴定是独立模型，不改变实验台烧杯。</li>
+      <li><b>滴定曲线：</b>选择强酸/强碱、弱酸/弱碱体系，设置体积、浓度和步长，可单步或连续滴加，查看 pH 突跃、等当点和指示剂范围，并导出 CSV。</li>
+      <li><b>热力学/动力学：</b>读取当前烧杯最近的化学反应，给出 ΔH、ΔS、ΔG、K、Ea、相对速率和半衰期，可切换速率–温度、浓度–时间、ΔG–温度与 ln k–1/T 图，并把温度应用到烧杯。</li>
+      <li><b>危险试剂：</b>带彩色角标的试剂需要先完成护目镜、手套、通风和远离点火源的确认；未确认时点击、拖拽或回车都会被安全门禁拦截，面板会扫描当前体系的不相容风险。</li>
+      <li><b>自动组装：</b>把酒精灯拖到三脚架下方、石棉网拖到三脚架上、蒸发皿/坩埚拖到石棉网上、集气瓶拖进水槽、试管拖到试管架或铁架台上，松手会自动吸附成组。拖动组装底座可整体移动，拖开某个部件则拆下。</li>
+      <li><b>双端导管：</b>在 3D 桌面直接拖动导管两端的发光圆环，靠近烧杯口、集气瓶口、水槽上沿或试管口时会自动吸附；两端可连接任意两种器材，拖动烧杯或器材时 3D 管路会跟随。</li>
+      <li><b>橡胶塞：</b>从器材栏拖出橡胶塞，靠近试管、圆底烧瓶、锥形瓶、三颈烧瓶或集气瓶口会自动塞紧；点击塞紧的橡胶塞可拔出。密封后的容器不能取样或直接集气，先拔出橡胶塞再操作。</li>
+      <li><b>倾倒与蒸发：</b>点烧杯下方「倾倒」，再点另一只烧杯，可转移最多 20 mL 溶液和溶质；加热时水分蒸发，溶液浓缩后杯底会析出晶体。</li>
+      <li><b>连续导气：</b>导管两端分别接烧杯和集气瓶后，烧杯里生成的气体会持续通过导管进入集气瓶，管壁出现流动光点。</li>
+      <li><b>火柴点燃：</b>从器材栏拖出火柴并点击划燃，把它拖到导管自由出气口附近；若逸出的是 H₂、CH₄、CO 等可燃气体，出气口会出现火焰，移开火柴或气源耗尽后熄灭。</li>
+      <li><b>胶头滴管：</b>左侧切到「器材」拖出胶头滴管，先在试剂架选一种液体，再点滴管，向当前选中的烧杯精确滴加 1 mL。</li>
+      <li><b>桌面：</b>烧杯和器材都能按住拖动；点击烧杯可选中，点底部「倒掉」清空，空白处可放下当前选中的器材。</li>
+      <li><b>剂量：</b>实验台顶部可切换每次加入 10 / 20 / 30 mL 液体；指示剂固定 2 mL，固体每次 1 块。</li>
+      <li><b>加热：</b>点击酒精灯点燃，拖到有溶液的烧杯下方即开始加热；烧杯下方「加热」也可。玻璃棒可搅拌，试管、圆底烧瓶、锥形瓶可从选中烧杯取样。</li>
+      <li><b>炸裂：</b>空杯或液体蒸干后继续加热，烧杯会过热炸裂并散出玻璃碎片；点「更换烧杯」或「清洗」可换上干净烧杯。</li>
+      <li><b>瓶类加热：</b>选中试管、圆底烧瓶、锥形瓶或集气瓶，在右侧点「开始加热」；也可把点燃的酒精灯拖到瓶底。液体会升温、冒水汽、沸腾并蒸发；沸腾时可见上升气泡、翻动液面和冷凝水珠，瓶侧带刻度，集气瓶可加热但不装液体。</li>
+      <li><b>观察：</b>反应自动发生，颜色、气泡、沉淀、银镜、温度实时变化；右侧记录现象、配平方程式和电子转移。</li>
+      <li><b>重置：</b>烧杯下方可单独「倒掉 / 清洗」，右上角可重置整个实验台与桌面器材。</li>
+      <li><b>任务：</b>右侧 9 个任务会随操作自动判定完成。</li>
+    </ul>
+    <div class="tip">试试：乙酸 + 乙醇 + 少量硫酸，用酒精灯加热 → 果香乙酸乙酯；高锰酸钾 + 硫酸亚铁 + 稀硫酸 → 紫色褪去；银氨溶液 + 乙醛，温水浴 → 银镜。</div>
+    <button class="btn help-close" id="helpClose" type="button">开始实验</button>
+    <button class="link-btn help-about" id="aboutBtn" type="button">关于 / 开源许可</button>
+    </div>
+  </div>
+</div>
+
+<div id="templates" role="dialog" aria-modal="true" aria-labelledby="templateTitle" aria-hidden="true">
+  <div class="template-card" tabindex="-1">
+    <div class="template-head">
+      <div>
+        <h3 id="templateTitle">实验预设</h3>
+        <div class="sub">30 EXPERIMENTS</div>
+      </div>
+      <button id="templateClose" class="btn ghost" type="button">关闭</button>
+    </div>
+    <p class="template-intro">30 个人教版九年级教材重点实验，一键铺好试剂和器材；卡片标注对应章节，载入模板会清空当前实验台。</p>
+    <p class="template-source-note">内容为独立编写的实验说明，不复制教材原文、插图或版式；与人民教育出版社无隶属或授权关系。</p>
+    <p class="template-safety-note">部分预设含硝酸银、氯化钡、盐酸、镁等有危险性的试剂；模板载入不等于完成现实防护，请先在“高级实验 → 危险试剂”了解风险。</p>
+    <div class="template-tools">
+      <label class="template-search-wrap">
+        <span class="sr-only">搜索实验</span>
+        <input id="templateSearch" class="template-search" type="search" placeholder="搜索实验、现象或试剂…" autocomplete="off">
+      </label>
+      <div id="templateCats" class="template-cats" role="group" aria-label="实验分类"></div>
+      <span id="templateCount" class="template-count" aria-live="polite"></span>
+    </div>
+    <div id="templateGrid" class="template-grid"></div>
+    <p id="templateEmpty" class="template-empty" hidden>没有匹配的实验，换个关键词或分类试试。</p>
+  </div>
+</div>
+
+<div id="report" role="dialog" aria-modal="true" aria-labelledby="reportTitle" aria-hidden="true">
+  <div class="template-card report-card" tabindex="-1">
+    <div class="template-head">
+      <div>
+        <h3 id="reportTitle">实验报告</h3>
+        <div class="sub">LAB REPORT</div>
+      </div>
+      <button id="reportClose" class="btn ghost" type="button">关闭</button>
+    </div>
+    <p class="template-intro">汇总本次实验的任务、已发生的配平方程式、体系数据与操作记录。</p>
+    <div id="reportBody" class="report-body"></div>
+    <div class="report-actions">
+      <button id="reportExport" class="btn primary" type="button">导出 Markdown</button>
+    </div>
+  </div>
+</div>
+
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" aria-hidden="true">
+  <div class="help-card" tabindex="-1">
+    <h3 id="aboutTitle">关于 / 开源许可</h3>
+    <div class="sub">ABOUT · LICENSES · PRIVACY</div>
+    <p>虚拟化学实验室是独立编写的教育模拟软件，不是真实实验操作指南，也不代表任何教材出版社、学校或商业实验软件。</p>
+    <p class="help-fine"><strong>当前分发口径：</strong>个人学习/课堂教学演示用的非商业版本，不提交应用商店、不收费。240 项历史试剂数据不属于 MIT 授权范围。</p>
+    <ul>
+      <li><a href="./licenses/LICENSE">项目 MIT 许可证</a></li>
+      <li><a href="./licenses/NOTICE">NOTICE：非 MIT 文件与历史试剂数据</a></li>
+      <li><a href="./licenses/NONCOMMERCIAL.md">非商业分发说明（D 方案）</a></li>
+      <li><a href="./licenses/THIRD_PARTY_NOTICES.md">第三方组件声明（Three.js / Electron / AndroidX）</a></li>
+      <li><a href="./licenses/COPYRIGHT_AUDIT.md">版权与教材对齐审计</a></li>
+      <li><a href="./licenses/DISCLAIMER.md">完整安全与免责声明</a></li>
+      <li><a href="./privacy.html">隐私政策</a></li>
+    </ul>
+    <p class="help-fine">隐私说明：应用不收集姓名、手机号、位置、通讯录等个人信息；实验状态只保存在本机 localStorage / WebView DOM Storage；不主动上传实验数据，Android 版清单未申请网络权限，也没有第三方分析或广告 SDK。</p>
+    <p class="help-fine">安全提示：虚拟现象不能用于判断现实操作的安全性；未模拟的反应不代表现实中不会反应。</p>
+    <button id="aboutClose" class="btn help-close" type="button">关闭</button>
+  </div>
+</div>
+<script src="./js/reagent-catalog.js?v=2bce13ee"></script>
+<script src="./js/thermo.js?v=5ad01d2f"></script>
+<script src="./js/app.js?v=369cd507"></script>
+<script src="./js/advanced-lab.js?v=dd7822f6"></script>
+<script src="./js/stage3d.bundle.js?v=ae5a797b"></script>
+<!-- PWA-SW -->
+<script>
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  });
+}
+</script>
+<!-- /PWA-SW -->
+</body>
+</html>
+
+
+
+
+
+
+
+

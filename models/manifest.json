@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "source": "src/models/*.model.js",
+  "generatedAt": "2026-12-09T12:51:45.684Z",
+  "models": [
+    {
+      "id": "tube",
+      "label": "试管",
+      "file": "models/tube.glb",
+      "bytes": 61800,
+      "labelY": 1.5,
+      "hitW": 0.4,
+      "hitH": 1.45,
+      "hitD": 0.4
+    },
+    {
+      "id": "flask",
+      "label": "圆底烧瓶",
+      "file": "models/flask.glb",
+      "bytes": 173396,
+      "labelY": 1.55,
+      "hitW": 0.98,
+      "hitH": 1.5,
+      "hitD": 0.98
+    },
+    {
+      "id": "conical",
+      "label": "锥形瓶",
+      "file": "models/conical.glb",
+      "bytes": 57276,
+      "labelY": 1.65,
+      "hitW": 1.3,
+      "hitH": 1.55,
+      "hitD": 1.3
+    },
+    {
+      "id": "gasjar",
+      "label": "集气瓶",
+      "file": "models/gasjar.glb",
+      "bytes": 160652,
+      "labelY": 1.62,
+      "hitW": 1.18,
+      "hitH": 1.45,
+      "hitD": 1.18
+    },
+    {
+      "id": "crucible",
+      "label": "坩埚",
+      "file": "models/crucible.glb",
+      "bytes": 34612,
+      "labelY": 0.62,
+      "hitW": 0.8,
+      "hitH": 0.6,
+      "hitD": 0.8
+    },
+    {
+      "id": "trough",
+      "label": "水槽",
+      "file": "models/trough.glb",
+      "bytes": 116404,
+      "labelY": 0.95,
+      "hitW": 1.95,
+      "hitH": 0.9,
+      "hitD": 1.45
+    }
+  ]
+}
