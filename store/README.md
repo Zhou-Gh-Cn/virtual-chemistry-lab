@@ -23,7 +23,7 @@
 
 ## 上架顺序建议
 
-1. **国内安卓商店**：华为、小米、OPPO、vivo、应用宝。当前 release APK 可直接作为提交包，先选 1–2 家做主审，不要一开始全渠道铺。
+1. **国内安卓商店**：华为、小米、OPPO、vivo、应用宝。当前 release APK 是 2026-12-09 重打的非商业归档包，只能用于历史回看，不能再作为提交包；如未来恢复商业计划，必须先处理 240 项历史试剂数据并重新评估授权。
 2. **Microsoft Store**：需要另做 MSIX/APPX 和代码签名，现有 Windows 便携 zip 不能直接提交。
 3. **Google Play**：先把 targetSdk 升到 36，再用 AAB、Play App Signing、Data safety 和封闭测试走流程。
 
@@ -61,7 +61,7 @@ $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 
 Gradle 工程在 `android/`，网页资源从仓库根目录 `web/` 自动同步，不需要在 Android 目录再维护一份 HTML/CSS/JS。
 
-当前 release APK/AAB 已同步到 GitHub Release v1.5.1，替换了旧的 Debug APK；提交商店时用带 `-release` 的 APK，AAB 只用于商店后台上传。隐私页已上线：`https://zhou-gh-cn.github.io/virtual-chemistry-lab/privacy.html`。
+当前 release APK/AAB 已按 D 方案重打并同步到 GitHub Release v1.5.1 归档，但它们只用于非商业学习/教学，不提交任何应用商店。商店材料包仅作历史归档；商业上架前必须先处理 240 项历史试剂数据并重新评估授权。隐私页已上线：`https://zhou-gh-cn.github.io/virtual-chemistry-lab/privacy.html`。
 
 ## 仍需你补的账号信息
 
