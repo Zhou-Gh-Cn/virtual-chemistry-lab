@@ -141,3 +141,6 @@ npm run build:3d
 
 项目原创代码与界面素材采用 MIT License，见 `LICENSE`。第三方组件及扩展试剂目录的授权状态见 `THIRD_PARTY_NOTICES.md` 和 `COPYRIGHT_AUDIT.md`；扩展试剂目录不属于 MIT 授权范围，商业发行前请先替换或取得许可。
 
+## 免责声明
+
+使用本应用前请阅读完整版 [DISCLAIMER.md](DISCLAIMER.md)（约 46.3 万字，版本 1.5.0）。该文件为通用模板与超长条款版，不构成正式法律意见；真实发布请结合实际情况并请律师审阅。
