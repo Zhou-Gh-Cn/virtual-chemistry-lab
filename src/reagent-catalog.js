@@ -1,3 +1,9 @@
+/*
+ * NOTICE / 非 MIT 文件
+ * 本文件第一块压缩数据（字 / 液字 / 气字，共 240 项）来自第三方商业网站页面，
+ * 仅作兼容保留，不在项目 MIT 授权范围内。商业发行前请替换、裁剪或取得原网站许可。
+ * 详见根目录 NOTICE、COPYRIGHT_AUDIT.md。第二块（198 项）为独立整理。
+ */
 /* Extended reagent catalog: compact rows + bit flags. */
 (()=>{
 const 固=1,液=2,气=4,神=Symbol.for('lab.reagents');

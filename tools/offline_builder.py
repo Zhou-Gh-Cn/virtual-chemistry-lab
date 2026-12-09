@@ -6,6 +6,7 @@ build-offline.py 与 build_single.py 共用这一份实现，避免两套正则�
 from __future__ import annotations
 
 import argparse
+import html as html_lib
 import re
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import ROOT, get_version, read_text, write_text  # noqa: E402
 
 WEB = ROOT / "web"
+LICENSE_FILES = ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "COPYRIGHT_AUDIT.md", "DISCLAIMER.md")
 
 
 def _read_asset(web: Path, relative: str) -> str:
@@ -76,6 +78,30 @@ def inline_index(web: Path = WEB, *, strip_pwa: bool = True) -> str:
     return html
 
 
+def _license_block() -> str:
+    """单文件离线版无法携带 licenses/ 目录，把声明直接嵌进 HTML。"""
+    parts = [
+        '<details id="offline-licenses" class="offline-licenses" style="margin:24px auto;max-width:920px;padding:12px 16px;'
+        'border:1px solid #d9dee6;border-radius:12px;background:#f7f9fc;color:#333;'
+        'font:13px/1.7 -apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif">',
+        "<summary style=\"cursor:pointer;font-weight:600\">开源许可与免责声明</summary>",
+        '<p style="margin:10px 0;color:#555">本文件包含项目 MIT 许可证、第三方组件声明、'
+        '版权审计与完整免责声明。虚拟实验不能替代真实实验安全培训。</p>',
+    ]
+    for name in LICENSE_FILES:
+        path = ROOT / "licenses" / name
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        parts.append(f'<h3 style="margin:18px 0 6px;font-size:14px">{html_lib.escape(name)}</h3>')
+        parts.append(f'<pre style="white-space:pre-wrap;word-break:break-word;max-height:360px;'
+                     f'overflow:auto;background:#fff;border:1px solid #e5e9f0;border-radius:8px;'
+                     f'padding:12px;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace">'
+                     f'{html_lib.escape(text)}</pre>')
+    parts.append("</details>")
+    return "\n".join(parts)
+
+
 def build(
     *,
     web: Path = WEB,
@@ -87,6 +113,15 @@ def build(
 ) -> list[Path]:
     version = version or get_version()
     html = inline_index(web, strip_pwa=strip_pwa)
+    block = _license_block()
+    if block:
+        for name in LICENSE_FILES:
+            html = html.replace(f'href="./licenses/{name}"', 'href="#offline-licenses"')
+        idx = html.lower().rfind("</body>")
+        if idx >= 0:
+            html = html[:idx] + block + "\n" + html[idx:]
+        else:
+            html += "\n" + block
     release = ROOT / "release"
     out = out or release / f"VirtualChemistryLab-Offline-v{version}.html"
     alias = (alias or release / "虚拟化学实验室-离线版.html") if make_alias else None

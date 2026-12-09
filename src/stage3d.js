@@ -16,6 +16,15 @@ const host = document.getElementById('stage3d');
 /* Pick the best backend this device can actually sustain. WebGL2 is preferred;
    WebGL1 is kept as a conservative fallback, and the existing 2D bench remains
    available when a GPU context cannot be created at all. */
+function classifyGpu(rendererName) {
+  const name = String(rendererName || '');
+  if (/Vulkan/i.test(name)) return 'Vulkan';
+  if (/Direct3D|D3D11|D3D12/i.test(name)) return 'D3D11';
+  if (/Metal/i.test(name)) return 'Metal';
+  if (/OpenGL/i.test(name)) return 'OpenGL';
+  return 'unknown';
+}
+
 function detectStageProfile() {
   const media = q => !!(window.matchMedia && window.matchMedia(q).matches);
   const coarse = media('(pointer: coarse)');
@@ -26,18 +35,30 @@ function detectStageProfile() {
   const mobile = coarse || window.innerWidth < 760;
   let backend = '2d';
   let gl2 = false;
+  let gpuRenderer = '';
+  let gpu = 'unknown';
   try {
     const probe = document.createElement('canvas');
     const ctx2 = probe.getContext('webgl2', { antialias: false, alpha: true, powerPreference: 'high-performance' });
     if (ctx2) {
       gl2 = true;
       backend = 'webgl2';
+      const info = ctx2.getExtension('WEBGL_debug_renderer_info');
+      if (info) {
+        gpuRenderer = String(ctx2.getParameter(info.UNMASKED_RENDERER_WEBGL) || '');
+        gpu = classifyGpu(gpuRenderer);
+      }
       const lose = ctx2.getExtension('WEBGL_lose_context');
       if (lose) lose.loseContext();
     } else {
       const ctx1 = probe.getContext('webgl') || probe.getContext('experimental-webgl');
       if (ctx1) {
         backend = 'webgl1';
+        const info = ctx1.getExtension('WEBGL_debug_renderer_info');
+        if (info) {
+          gpuRenderer = String(ctx1.getParameter(info.UNMASKED_RENDERER_WEBGL) || '');
+          gpu = classifyGpu(gpuRenderer);
+        }
         const lose = ctx1.getExtension('WEBGL_lose_context');
         if (lose) lose.loseContext();
       }
@@ -65,7 +86,7 @@ function detectStageProfile() {
     : tier === 'balanced'
       ? { antialias: true, pixelRatio: 1.65, shadows: true, shadowMap: 1024, bubbles: 18, steam: 30, solidBits: 12, gasMotes: 22, environment: true, segments: 48 }
       : { antialias: false, pixelRatio: 1, shadows: false, shadowMap: 512, bubbles: 10, steam: 18, solidBits: 8, gasMotes: 12, environment: false, segments: 32 };
-  return { backend, tier, quality, mobile, reduced, dpr, cores, memory };
+  return { backend, tier, quality, mobile, reduced, dpr, cores, memory, gpu, gpuRenderer };
 }
 
 function mountStageBadge(profile) {
@@ -78,9 +99,13 @@ function mountStageBadge(profile) {
   badge.className = 'stage3d-engine-badge';
   const names = { ultra: '高画质', balanced: '均衡', compat: '兼容' };
   const backends = { webgl2: 'WebGL2', webgl1: 'WebGL1', '2d': 'Canvas 2D' };
+  const gpuNames = { Vulkan: 'Vulkan', D3D11: 'D3D11', Metal: 'Metal', OpenGL: 'OpenGL' };
+  const backendLabel = gpuNames[profile.gpu] || backends[profile.backend];
   badge.dataset.backend = profile.backend;
-  badge.title = '根据显卡能力、屏幕像素比和设备性能自动选择；可在控制台查看 __stage3dEngineProfile';
-  badge.innerHTML = '<i></i><span>' + (profile.backend === '2d' ? '2D · Canvas 兼容' : '3D · ' + backends[profile.backend] + ' · ' + names[profile.tier]) + '</span>';
+  badge.dataset.gpu = profile.gpu || 'unknown';
+  badge.title = '根据显卡能力、屏幕像素比和设备性能自动选择；可在控制台查看 __stage3dEngineProfile'
+    + (profile.gpuRenderer ? '\nGPU: ' + profile.gpuRenderer : '');
+  badge.innerHTML = '<i></i><span>' + (profile.backend === '2d' ? '2D · Canvas 兼容' : '3D · ' + backendLabel + ' · ' + names[profile.tier]) + '</span>';
   (profile.backend === '2d' ? desk : host).appendChild(badge);
   window.__stage3dEngineProfile = profile;
 }

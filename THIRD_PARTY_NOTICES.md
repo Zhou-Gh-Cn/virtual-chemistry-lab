@@ -6,9 +6,10 @@ Third-party components remain under their respective licenses.
 
 ## Three.js r160
 
-- Copyright © 2010-2023 three.js authors
+- Copyright © 2010-2024 three.js authors
 - License: MIT
-- Used for the WebGL 3D scene.
+- Used for the WebGL 3D scene. `web/js/stage3d.bundle.js` carries a short
+  Three.js copyright/license banner; the full notice is reproduced below.
 
 The MIT permission notice is reproduced below:
 

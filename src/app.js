@@ -1076,6 +1076,7 @@ function describeBeaker(b){
   if(b.odor) parts.push(b.odor);
   if(b.heatLamp) parts.push('酒精灯加热');
   else if(b.heating) parts.push('加热中');
+  if(b.hazardNote) parts.push('风险提示：'+b.hazardNote);
   return parts.join(' · ');
 }
 
@@ -1803,6 +1804,7 @@ function stepBeaker(b, now, dt){
       const ev=new Set();
       react(b, ev);
       checkSpecials(b, ev);
+      noteUnmodeledHazard(b);
       if(ev.size){
         logEvents(b, ev);
         ev.forEach(k=>{ b.history.add(k); state.history.add(k); });
@@ -1998,6 +2000,34 @@ function applyHeat(b){
   }
 }
 
+function noteUnmodeledHazard(b){
+  if(!b) return;
+  const aq=b.aq||{}, gas=b.gas||{};
+  const acid=(aq['H+']||0)>1e-4;
+  const notes=[];
+  if(acid && (aq['ClO-']||0)>1e-4) notes.push('次氯酸根与酸同杯，现实可能释放氯气；本版本未建模该反应，不能据此判断安全。');
+  if(acid && ((aq['S2-']||0)>1e-4 || (aq['HS-']||0)>1e-4)) notes.push('硫化物与酸同杯，现实可能释放硫化氢；本版本未建模该反应，不能据此判断安全。');
+  if(acid && ((aq['SO3']||0)>1e-4 || (aq['HSO3']||0)>1e-4)) notes.push('亚硫酸盐与酸同杯，可能释放二氧化硫；本版本未建模该反应。');
+  if(acid && (aq['SCN-']||0)>1e-4) notes.push('硫氰酸盐与强酸同杯，可能产生氢氰酸；本版本未建模该反应。');
+  if((aq['NH4+']||0)>1e-4 && (aq['OH-']||0)>1e-3) notes.push('铵盐与碱同杯，可能释放氨气；本版本未建模该反应。');
+  if((aq['H2O2']||0)>1e-3 && ((aq['C2H5OH']||0)>1e-3 || (aq['CH3OH']||0)>1e-3)) notes.push('过氧化物与有机物同杯，现实可能发生剧烈氧化；本版本未建模该反应。');
+  if((b.solids && ((b.solids['Na']||0)>1e-4 || (b.solids['Li']||0)>1e-4)) && b.water) notes.push('金属钠/锂与水同杯，现实会剧烈反应并放出氢气；本版本不能替代现实安全判断。');
+  if((gas['Cl2']||0)>1e-4) notes.push('体系含氯气，有毒，必须通风。');
+  if((gas['H2S']||0)>1e-4) notes.push('体系含硫化氢，有毒，必须通风。');
+  if((gas['SO2']||0)>1e-4) notes.push('体系含二氧化硫，有刺激性，必须通风。');
+  if((gas['NH3']||0)>1e-3) notes.push('体系含氨气，有刺激性，必须通风。');
+  if((gas['H2']||0)>1e-3 && b.temp>60) notes.push('体系含氢气且温度较高，存在虚拟点火风险；现实禁止靠近明火。');
+  b.hazardNote=notes.join(' ');
+  if(notes.length){
+    b._hazardNotes=b._hazardNotes||new Set();
+    const first=notes[0];
+    if(!b._hazardNotes.has(first)){
+      b._hazardNotes.add(first);
+      toast(first);
+    }
+  }
+}
+
 function addReagentTo(index, reagentId, amountOverride){
   const b=state.beakers[index];
   const r=REAGENT_BY_ID[reagentId];
@@ -2054,6 +2084,7 @@ function addReagentTo(index, reagentId, amountOverride){
   const ev=new Set();
   react(b, ev);
   checkSpecials(b, ev);
+  noteUnmodeledHazard(b);
   logEvents(b, ev);
   if(THERMO && solutionBeforeAll!=null && r.kind!=='liquid' && r.kind!=='gas'){
     const onlyDissolve=ev.size>0 && Array.from(ev).every(k=>/dissolve|solution/i.test(k));
@@ -2252,6 +2283,7 @@ function pourBeaker(from,dst){
   const ev=new Set();
   react(b, ev);
   checkSpecials(b, ev);
+  noteUnmodeledHazard(b);
   logEvents(b, ev);
   applyHeat(b);
   syncThermalState(src); syncThermalState(b);
@@ -2441,7 +2473,7 @@ function closeDialog(wrap, displayClass){
   if(!wrap) return;
   wrap.classList.remove(displayClass);
   wrap.setAttribute('aria-hidden','true');
-  const anyOpen=document.querySelector('#help.open,#templates.on,#report.on');
+  const anyOpen=document.querySelector('#help.open,#templates.on,#report.on,#about.open');
   if(!anyOpen){
     document.body.classList.remove('modal-open');
     setModalBackgroundInert(false);
@@ -2453,14 +2485,57 @@ function closeDialog(wrap, displayClass){
 }
 
 function openHelp(){ openDialog($('help'),'open'); }
-function closeHelp(){ closeDialog($('help'),'open'); }
+const FIRST_RUN_KEY='vcl-first-run-v1';
+function firstRunGate(){
+  const gate=$('firstRunGate');
+  return gate && !gate.hidden ? gate : null;
+}
+function closeHelp(){
+  if(firstRunGate()){
+    toast('请先选择年龄并确认安全提示');
+    return;
+  }
+  closeDialog($('help'),'open');
+}
+function openAbout(){ openDialog($('about'),'open'); }
+function closeAbout(){ closeDialog($('about'),'open'); }
+function initFirstRun(){
+  const gate=$('firstRunGate');
+  if(!gate) return;
+  let done=false;
+  try{ done=localStorage.getItem(FIRST_RUN_KEY)==='1'; }catch(e){}
+  if(done){ gate.hidden=true; return; }
+  gate.hidden=false;
+  const accept=$('firstRunAccept');
+  const radios=Array.prototype.slice.call(document.querySelectorAll('input[name="ageGate"]'));
+  function refresh(){
+    const checked=radios.some(function(r){ return r.checked; });
+    if(accept){
+      accept.disabled=!checked;
+      accept.textContent=checked?'我已知晓，开始实验':'请先选择年龄';
+    }
+  }
+  radios.forEach(function(r){ r.addEventListener('change',refresh); });
+  if(accept){
+    accept.addEventListener('click',function(){
+      if(accept.disabled) return;
+      try{ localStorage.setItem(FIRST_RUN_KEY,'1'); }catch(e){}
+      gate.hidden=true;
+      toast('已记录本次确认；可以开始实验');
+      setTimeout(closeHelp,180);
+    });
+  }
+  refresh();
+  openHelp();
+}
 
 function closeOpenDialog(){
-  const open=document.querySelector('#help.open,#templates.on,#report.on');
+  const open=document.querySelector('#about.open,#help.open,#templates.on,#report.on');
   if(!open) return;
   if(open.id==='help') closeHelp();
   else if(open.id==='templates') closeTemplates();
   else if(open.id==='report') closeReport();
+  else if(open.id==='about') closeAbout();
 }
 
 function openTemplates(){
@@ -4927,6 +5002,7 @@ function renderInfo(){
     if(b.gas[k]>1e-4) chips.push('<span class="chip g">'+((SPECIES[k]&&SPECIES[k].f)||k)+'</span>');
   });
   if(b.fizz>0.2) chips.push('<span class="chip g">气体逸出</span>');
+  if(b.hazardNote) chips.push('<span class="chip danger">未建模风险</span>');
   $('iChips').innerHTML=chips.join('');
 }
 
@@ -5116,6 +5192,14 @@ function init(){
   });
   $('helpBtn').addEventListener('click', openHelp);
   $('helpClose').addEventListener('click', closeHelp);
+  const aboutBtn=$('aboutBtn');
+  if(aboutBtn) aboutBtn.addEventListener('click', openAbout);
+  const aboutClose=$('aboutClose');
+  if(aboutClose) aboutClose.addEventListener('click', closeAbout);
+  const about=$('about');
+  if(about) about.addEventListener('click', function(e){
+    if(e.target && e.target.id==='about') closeAbout();
+  });
   $('help').addEventListener('click', function(e){
     if(e.target && e.target.id==='help') closeHelp();
   });
@@ -5138,7 +5222,7 @@ function init(){
     if(e.target && e.target.id==='report') closeReport();
   });
   document.addEventListener('keydown', function(e){
-    const open=document.querySelector('#help.open,#templates.on,#report.on');
+    const open=document.querySelector('#about.open,#help.open,#templates.on,#report.on');
     if(e.key==='Escape'){
       if(open){ e.preventDefault(); closeOpenDialog(); }
       else if(state.active || state.activeEquip){ e.preventDefault(); clearActiveSelection(); }
@@ -5170,6 +5254,7 @@ function init(){
   requestAnimationFrame(frame);
   syncMobileNav();
   window.addEventListener('hashchange', syncMobileNav);
+  initFirstRun();
 }
 
 window.__lab={

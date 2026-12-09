@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light" />
 <meta name="theme-color" content="#0b141b" />
 <title>虚拟化学实验室 · Virtual Chemistry Lab</title>
-<meta name="app-version" content="1.5.0">
+<meta name="app-version" content="1.5.1">
 <meta name="vcl-glb-assets" content="1">
 <!-- PWA -->
 <link rel="manifest" href="./manifest.webmanifest">
@@ -20,11 +20,11 @@
 <link rel="stylesheet" href="./css/layout.css?v=78b20ecb">
 <link rel="stylesheet" href="./css/shelf.css?v=69e700c3">
 <link rel="stylesheet" href="./css/bench.css?v=81068028">
-<link rel="stylesheet" href="./css/panels.css?v=1598bb1d">
+<link rel="stylesheet" href="./css/panels.css?v=42e6b29e">
 <link rel="stylesheet" href="./css/responsive.css?v=f6b7be64">
-<link rel="stylesheet" href="./css/theme.css?v=a7f6b496">
+<link rel="stylesheet" href="./css/theme.css?v=797a3c97">
 <link rel="stylesheet" href="./css/advanced.css?v=ba7158d0">
-<link rel="preload" href="./js/stage3d.bundle.js?v=25cceac9" as="script">
+<link rel="preload" href="./js/stage3d.bundle.js?v=ae5a797b" as="script">
 
 </head>
 <body>
@@ -39,7 +39,7 @@
         </svg>
       </div>
       <div>
-        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.5.0</span></div>
+        <div class="brand-title"><h1>虚拟化学实验室</h1><span class="version-pill" title="当前版本">v1.5.1</span></div>
         <p>VIRTUAL CHEMISTRY LAB</p>
       </div>
     </div>
@@ -158,6 +158,23 @@
 
 <div id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle" aria-hidden="true">
   <div class="help-card" tabindex="-1">
+    <div id="firstRunGate" class="first-run-gate">
+      <h3>第一次使用请先确认</h3>
+      <div class="sub">SAFETY · AGE · PRIVACY</div>
+      <ul>
+        <li><b>这是虚拟实验：</b>不能替代真实实验操作；现实实验必须在教师或监护人指导下进行。</li>
+        <li><b>不要模仿：</b>不要模仿加热、混合、爆炸、玻璃炸裂等效果。</li>
+        <li><b>未模拟不等于安全：</b>应用里没有反应，不代表现实中不会反应。</li>
+        <li><b>隐私：</b>不收集个人信息；实验状态只保存在本机；不主动上传实验数据，Android 版未申请网络权限。</li>
+      </ul>
+      <div class="first-run-age" role="radiogroup" aria-label="年龄确认">
+        <label><input type="radio" name="ageGate" value="adult"> 我已年满 14 周岁</label>
+        <label><input type="radio" name="ageGate" value="minor"> 我未满 14 周岁，已在监护人陪同下使用</label>
+      </div>
+      <p class="first-run-fine">继续即表示你已阅读并理解上述提示。完整免责声明、隐私说明和开源许可见“关于”。</p>
+      <button id="firstRunAccept" class="btn primary" type="button" disabled>请先选择年龄</button>
+    </div>
+    <div id="helpMain">
     <h3 id="helpTitle">怎么玩</h3>
     <div class="sub">HOW TO USE</div>
     <ul>
@@ -188,6 +205,8 @@
     </ul>
     <div class="tip">试试：乙酸 + 乙醇 + 少量硫酸，用酒精灯加热 → 果香乙酸乙酯；高锰酸钾 + 硫酸亚铁 + 稀硫酸 → 紫色褪去；银氨溶液 + 乙醛，温水浴 → 银镜。</div>
     <button class="btn help-close" id="helpClose" type="button">开始实验</button>
+    <button class="link-btn help-about" id="aboutBtn" type="button">关于 / 开源许可</button>
+    </div>
   </div>
 </div>
 
@@ -202,6 +221,7 @@
     </div>
     <p class="template-intro">30 个人教版九年级教材重点实验，一键铺好试剂和器材；卡片标注对应章节，载入模板会清空当前实验台。</p>
     <p class="template-source-note">内容为独立编写的实验说明，不复制教材原文、插图或版式；与人民教育出版社无隶属或授权关系。</p>
+    <p class="template-safety-note">部分预设含硝酸银、氯化钡、盐酸、镁等有危险性的试剂；模板载入不等于完成现实防护，请先在“高级实验 → 危险试剂”了解风险。</p>
     <div class="template-tools">
       <label class="template-search-wrap">
         <span class="sr-only">搜索实验</span>
@@ -232,11 +252,28 @@
   </div>
 </div>
 
+<div id="about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" aria-hidden="true">
+  <div class="help-card" tabindex="-1">
+    <h3 id="aboutTitle">关于 / 开源许可</h3>
+    <div class="sub">ABOUT · LICENSES · PRIVACY</div>
+    <p>虚拟化学实验室是独立编写的教育模拟软件，不是真实实验操作指南，也不代表任何教材出版社、学校或商业实验软件。</p>
+    <ul>
+      <li><a href="./licenses/LICENSE" target="_blank" rel="noopener">项目 MIT 许可证</a></li>
+      <li><a href="./licenses/NOTICE" target="_blank" rel="noopener">NOTICE：非 MIT 文件与历史试剂数据</a></li>
+      <li><a href="./licenses/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">第三方组件声明（Three.js / Electron / AndroidX）</a></li>
+      <li><a href="./licenses/COPYRIGHT_AUDIT.md" target="_blank" rel="noopener">版权与教材对齐审计</a></li>
+      <li><a href="./licenses/DISCLAIMER.md" target="_blank" rel="noopener">完整安全与免责声明</a></li>
+    </ul>
+    <p class="help-fine">隐私说明：应用不收集姓名、手机号、位置、通讯录等个人信息；实验状态只保存在本机 localStorage / WebView DOM Storage；不主动上传实验数据，Android 版清单未申请网络权限，也没有第三方分析或广告 SDK。</p>
+    <p class="help-fine">安全提示：虚拟现象不能用于判断现实操作的安全性；未模拟的反应不代表现实中不会反应。</p>
+    <button id="aboutClose" class="btn help-close" type="button">关闭</button>
+  </div>
+</div>
 <script src="./js/reagent-catalog.js?v=2bce13ee"></script>
 <script src="./js/thermo.js?v=5ad01d2f"></script>
-<script src="./js/app.js?v=c96706b7"></script>
-<script src="./js/advanced-lab.js?v=689ac624"></script>
-<script src="./js/stage3d.bundle.js?v=25cceac9"></script>
+<script src="./js/app.js?v=369cd507"></script>
+<script src="./js/advanced-lab.js?v=dd7822f6"></script>
+<script src="./js/stage3d.bundle.js?v=ae5a797b"></script>
 <!-- PWA-SW -->
 <script>
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

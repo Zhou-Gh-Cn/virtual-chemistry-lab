@@ -1,5 +1,5 @@
 /* 由 scripts/build.mjs 生成；请修改 src/sw.template.js。 */
-const CACHE = 'virtual-chemistry-lab-v150-3637bff3';
+const CACHE = 'virtual-chemistry-lab-v151-268c59c0';
 const ASSETS = [
   "./index.html",
   "./manifest.webmanifest",
@@ -7,15 +7,15 @@ const ASSETS = [
   "./css/layout.css?v=78b20ecb",
   "./css/shelf.css?v=69e700c3",
   "./css/bench.css?v=81068028",
-  "./css/panels.css?v=1598bb1d",
+  "./css/panels.css?v=42e6b29e",
   "./css/responsive.css?v=f6b7be64",
-  "./css/theme.css?v=a7f6b496",
+  "./css/theme.css?v=797a3c97",
   "./css/advanced.css?v=ba7158d0",
-  "./js/stage3d.bundle.js?v=25cceac9",
+  "./js/stage3d.bundle.js?v=ae5a797b",
   "./js/reagent-catalog.js?v=2bce13ee",
   "./js/thermo.js?v=5ad01d2f",
-  "./js/app.js?v=c96706b7",
-  "./js/advanced-lab.js?v=689ac624",
+  "./js/app.js?v=369cd507",
+  "./js/advanced-lab.js?v=dd7822f6",
   "./models/conical.glb",
   "./models/crucible.glb",
   "./models/flask.glb",
@@ -26,7 +26,12 @@ const ASSETS = [
   "./icons/icon-512.png",
   "./icons/icon-maskable-192.png",
   "./icons/icon-maskable-512.png",
-  "./icons/icon-180.png"
+  "./icons/icon-180.png",
+  "./licenses/LICENSE",
+  "./licenses/NOTICE",
+  "./licenses/THIRD_PARTY_NOTICES.md",
+  "./licenses/COPYRIGHT_AUDIT.md",
+  "./licenses/DISCLAIMER.md"
 ];
 
 self.addEventListener('install', event => {

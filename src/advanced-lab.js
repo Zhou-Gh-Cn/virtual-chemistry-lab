@@ -76,7 +76,9 @@
       toxic: {label:'毒性', cls:'toxic', short:'毒', tip:'吸入、摄入或皮肤接触可能造成健康风险。'},
       flammable: {label:'易燃', cls:'flammable', short:'燃', tip:'蒸气或粉尘可能被点火源引燃。'},
       oxidizer: {label:'氧化性', cls:'oxidizer', short:'氧', tip:'可促进燃烧或与还原性物质发生剧烈反应。'},
-      gas: {label:'气体', cls:'gas', short:'气', tip:'气体或挥发性物质，需要在通风条件下处理。'}
+      gas: {label:'气体', cls:'gas', short:'气', tip:'气体或挥发性物质，需要在通风条件下处理。'},
+      waterReactive: {label:'遇水反应', cls:'corrosive', short:'水', tip:'遇水可能剧烈反应、放热或产生可燃气体，禁止直接接触水。'},
+      irritant: {label:'刺激性', cls:'toxic', short:'刺', tip:'粉尘或蒸气可能刺激呼吸道、眼睛和皮肤。'}
     };
 
     const flammableNames = /(乙醇|乙醚|丙酮|甲醇|石油醚|煤油|松节油|苯乙烯|丙烯酸|乙酸乙酯|乙酸酐|正己烷|环己烷|四氢呋喃|液体石蜡|白磷|镁粉|铝粉|硫粉|金属钠|钠块|钾块|锂片)/;
@@ -85,16 +87,67 @@
     const corrosiveNames = /^(稀盐酸|浓盐酸|稀硫酸|浓硫酸|稀硝酸|浓硝酸|高氯酸|氢溴酸|氢碘酸|氢氟酸|铬酸溶液|氢氧化|氨水|硫化铵|硫氢化钠|次氯酸)/;
     const toxicGasNames = /(氯气|氟气|硫化氢|二氧化硫|二氧化氮|一氧化氮|磷化氢|硅烷|光气|氰化氢|氨气)/;
 
+    // 名称正则只能做兜底；这些是已知会漏检/误判的常见试剂，按名称补正。
+    const HAZARD_OVERRIDES = Object.create(null);
+    [
+      ['氯水', ['corrosive','toxic']],
+      ['氯化氢', ['corrosive','toxic']],
+      ['氯化氢气囊', ['corrosive','toxic']],
+      ['一氧化碳', ['toxic']],
+      ['一氧化碳气囊', ['toxic']],
+      ['金属钠', ['flammable','waterReactive']],
+      ['钠', ['flammable','waterReactive']],
+      ['钠块', ['flammable','waterReactive']],
+      ['锂', ['flammable','waterReactive']],
+      ['锂片', ['flammable','waterReactive']],
+      ['红磷', ['flammable']],
+      ['短镁条', ['flammable']],
+      ['汽油', ['flammable']],
+      ['四氯化碳', ['toxic']],
+      ['过氧化钠', ['oxidizer','corrosive','waterReactive']],
+      ['过氧化钠粉末', ['oxidizer','corrosive','waterReactive']],
+      ['过氧化钙', ['oxidizer','irritant']],
+      ['溴酸钾', ['oxidizer','toxic']],
+      ['碘酸钾', ['oxidizer','irritant']],
+      ['亚硝酸钠', ['oxidizer','toxic']],
+      ['亚硝酸钾', ['oxidizer','toxic']],
+      ['硫化钠', ['corrosive','toxic']],
+      ['硫化钠溶液', ['corrosive','toxic']],
+      ['氟化钠', ['toxic']],
+      ['氟化钠溶液', ['toxic']],
+      ['氟化钾溶液', ['toxic']],
+      ['氧化汞', ['toxic']],
+      ['硝酸银', ['oxidizer','corrosive','toxic']],
+      ['硝酸银溶液', ['oxidizer','corrosive','toxic']],
+      ['铅', ['toxic']],
+      ['氧化铅', ['toxic']],
+      ['碳酸铅', ['toxic']],
+      ['硝酸铅', ['oxidizer','toxic']],
+      ['硝酸铅溶液', ['oxidizer','toxic']],
+      ['重铬酸钾晶体', ['oxidizer','toxic']],
+      ['高氯酸钾', ['oxidizer']],
+      ['氯酸钾', ['oxidizer']],
+      ['硝酸铵', ['oxidizer']],
+      ['苯甲酸', []],
+      ['苯甲酸钠', []],
+      ['苯甲酸溶液', []]
+    ].forEach(function(pair){ HAZARD_OVERRIDES[pair[0]]=pair[1]; });
+
     const HAZARD_CACHE = new Map();
     function hazardFor(r) {
       if (!r) return [];
       if (HAZARD_CACHE.has(r.id)) return HAZARD_CACHE.get(r.id);
-      const n = r.name || '';
+      const n = (r.name || '').trim();
       const out = [];
-      if (corrosiveNames.test(n)) out.push('corrosive');
-      if (toxicNames.test(n)) out.push('toxic');
-      if (flammableNames.test(n)) out.push('flammable');
-      if (oxidizerNames.test(n)) out.push('oxidizer');
+      const override = HAZARD_OVERRIDES[n];
+      if (override) {
+        override.forEach(function(t){ out.push(t); });
+      } else {
+        if (corrosiveNames.test(n)) out.push('corrosive');
+        if (toxicNames.test(n)) out.push('toxic');
+        if (flammableNames.test(n)) out.push('flammable');
+        if (oxidizerNames.test(n)) out.push('oxidizer');
+      }
       if (r.kind === 'gas') out.push('gas');
       if (r.kind === 'gas' && toxicGasNames.test(n)) out.push('toxic');
       const types = Array.from(new Set(out));
@@ -103,9 +156,11 @@
     }
 
     function requiredFor(types) {
+      const irritant = types.indexOf('irritant') >= 0;
+      const waterReactive = types.indexOf('waterReactive') >= 0;
       return {
-        goggles: types.indexOf('corrosive') >= 0 || types.indexOf('toxic') >= 0,
-        gloves: types.indexOf('corrosive') >= 0 || types.indexOf('toxic') >= 0,
+        goggles: types.indexOf('corrosive') >= 0 || types.indexOf('toxic') >= 0 || irritant || waterReactive,
+        gloves: types.indexOf('corrosive') >= 0 || types.indexOf('toxic') >= 0 || irritant || waterReactive,
         hood: types.indexOf('gas') >= 0 || types.indexOf('toxic') >= 0 || types.indexOf('corrosive') >= 0,
         noIgnition: types.indexOf('flammable') >= 0
       };
@@ -1005,22 +1060,44 @@
 
     // ---------- hazardous reagents ----------
     function renderSafety() {
-      const b = currentBeaker(state.selected == null ? 0 : state.selected);
       const current = $('advSafetyCurrent');
       const alerts = [];
-      const aq = (b && b.aq) || {};
-      if ((aq['H+'] || 0) > 0.004 && ((aq['MnO4-'] || 0) > 1e-6 || (aq['Cr2O7'] || 0) > 1e-6)) {
-        alerts.push('检测到酸性体系与强氧化剂同杯，虚拟风险等级升高。');
+      function add(b, msg){
+        const name = b && b.name ? '烧杯 ' + b.name + '：' : '';
+        if (alerts.indexOf(name + msg) < 0) alerts.push(name + msg);
       }
-      if (((aq['C2H5OH'] || 0) > 0.002 || (aq['C6H6'] || 0) > 0.001) && ((aq['MnO4-'] || 0) > 1e-6 || (aq['Cr2O7'] || 0) > 1e-6)) {
-        alerts.push('检测到有机还原性物质与氧化剂同杯，虚拟风险等级升高。');
-      }
-      if ((b && b.temp > 60) && ((aq['C2H5OH'] || 0) > 0.002 || (aq['CH3OH'] || 0) > 0.002)) {
-        alerts.push('体系温度较高且含低沸点可燃物，虚拟蒸气风险升高。');
-      }
-      if ((b && b.gas && (b.gas['H2'] || 0) > 0.002) && b.temp > 60) {
-        alerts.push('体系内有可燃气体且温度较高，虚拟点火风险升高。');
-      }
+      function has(aq, key, min){ return (aq[key] || 0) > (min == null ? 1e-6 : min); }
+      (state.beakers || []).forEach(function(b){
+        const aq = (b && b.aq) || {};
+        const gas = (b && b.gas) || {};
+        const acid = has(aq, 'H+', 0.004);
+        const strongOx = has(aq, 'MnO4-') || has(aq, 'Cr2O7') || has(aq, 'ClO3-') || has(aq, 'ClO4-');
+        const organic = has(aq, 'C2H5OH', 0.002) || has(aq, 'CH3OH', 0.002) || has(aq, 'C6H6', 0.001);
+
+        if (acid && strongOx) add(b, '酸性体系与强氧化剂同杯，虚拟风险等级升高。');
+        if (organic && strongOx) add(b, '有机还原性物质与强氧化剂同杯，虚拟风险等级升高。');
+        if ((b.temp > 60) && (has(aq, 'C2H5OH', 0.002) || has(aq, 'CH3OH', 0.002))) {
+          add(b, '温度较高且含低沸点可燃物，虚拟蒸气风险升高。');
+        }
+        if ((gas['H2'] || 0) > 0.002 && b.temp > 60) add(b, '体系内有可燃气体且温度较高，虚拟点火风险升高。');
+
+        if (acid && has(aq, 'ClO-')) add(b, '酸性体系含次氯酸根：现实中可能释放氯气；本版本未建模该反应，不能据此判断安全。');
+        if (acid && (has(aq, 'S2-') || has(aq, 'HS-'))) add(b, '酸性体系含硫化物：现实中可能释放硫化氢；本版本未建模该反应，不能据此判断安全。');
+        if (acid && (has(aq, 'SO3') || has(aq, 'HSO3'))) add(b, '酸性体系含亚硫酸盐：可能释放二氧化硫，需通风并避免吸入。');
+        if (acid && has(aq, 'SCN-')) add(b, '酸性体系含硫氰酸盐：强酸/加热条件下可能产生氢氰酸，需专业通风。');
+        if (has(aq, 'NH4+', 0.002) && has(aq, 'OH-', 0.004)) add(b, '铵盐与碱同杯：可能释放氨气，需通风。');
+        if (has(aq, 'NH4+', 0.002) && has(aq, 'NO3-', 0.002) && b.temp > 60) add(b, '硝酸铵体系受热：现实中有分解/燃烧风险。');
+        if ((b.solids && ((b.solids['Na'] || 0) > 1e-4 || (b.solids['Li'] || 0) > 1e-4)) && b.water) {
+          add(b, '金属钠/锂与水同杯：现实中会剧烈反应并放出氢气，禁止模仿。');
+        }
+        if ((aq['H2O2'] || 0) > 0.002 && (has(aq, 'C2H5OH', 0.002) || has(aq, 'CH3OH', 0.002))) {
+          add(b, '过氧化物与有机物同杯：可能发生剧烈氧化，需专业评估。');
+        }
+        if ((gas['Cl2'] || 0) > 0.0005) add(b, '检测到氯气：有毒气体，必须通风，禁止吸入。');
+        if ((gas['H2S'] || 0) > 0.0005) add(b, '检测到硫化氢：有毒气体，必须通风，禁止吸入。');
+        if ((gas['SO2'] || 0) > 0.0005) add(b, '检测到二氧化硫：刺激性气体，必须通风。');
+        if ((gas['NH3'] || 0) > 0.002) add(b, '检测到氨气：刺激性气体，必须通风。');
+      });
       current.innerHTML = alerts.length ? alerts.map(a => '<div class="adv-hazard-item"><strong>风险提示</strong><span>' + esc(a) + '</span></div>').join('') : '<div class="adv-empty">当前未检测到高风险组合。带彩色角标的试剂仍需防护确认。</div>';
 
       const pending = $('advSafetyPending');
@@ -1031,9 +1108,13 @@
       btn.disabled = !can;
       btn.textContent = pendingHazard ? (can ? '确认并继续' : '请完成所需防护') : '确认并继续';
       const status = $('advSafetyStatus');
+      const extraTips = pendingHazard ? [
+        pendingHazard.types.indexOf('waterReactive') >= 0 ? '禁止直接接触水' : '',
+        pendingHazard.types.indexOf('irritant') >= 0 ? '避免粉尘/蒸气刺激' : ''
+      ].filter(Boolean).join('；') : '';
       const statusText = pendingHazard ? '本次操作需要：' + [
         req.goggles ? '护目镜' : '', req.gloves ? '防化手套' : '', req.hood ? '通风橱' : '', req.noIgnition ? '远离点火源' : ''
-      ].filter(Boolean).join('、') + '。确认后返回试剂架再次点击该试剂。' : '未选择待确认试剂。';
+      ].filter(Boolean).join('、') + (extraTips ? '；' + extraTips : '') + '。确认后返回试剂架再次点击该试剂。' : '未选择待确认试剂。';
       status.className = 'adv-status ' + (pendingHazard ? 'warn' : '');
       if (status.textContent !== statusText) status.textContent = statusText;
 

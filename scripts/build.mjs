@@ -25,6 +25,9 @@ const CSS_FILES = (await readdir(join(SRC, "css")))
   .sort();
 const MODEL_SRC = join(SRC, "models", "assets");
 const MODEL_OUT = join(WEB, "models");
+const LICENSE_SRC = join(ROOT, "licenses");
+const LICENSE_OUT = join(WEB, "licenses");
+const LICENSE_FILES = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "COPYRIGHT_AUDIT.md", "DISCLAIMER.md"];
 
 const sha = (data) => createHash("sha1").update(data).digest("hex").slice(0, 8);
 const sizeKb = (bytes) => (bytes / 1024).toFixed(1);
@@ -59,6 +62,7 @@ async function buildScripts() {
     minify: true,
     target: ["es2020"],
     legalComments: "eof",
+    banner: { js: "/*! Three.js r160 | MIT License | Copyright 2010-2024 three.js authors | https://threejs.org | See web/licenses/THIRD_PARTY_NOTICES.md */" },
     charset: "utf8",
     logLevel: "silent"
   });
@@ -104,6 +108,21 @@ async function buildModelAssets() {
     console.log(`models/${name}: ${sizeKb(bytes)} KB`);
   }
   return files;
+}
+
+/** 把许可证、第三方声明和免责声明随 Web/PWA/桌面/Android 资源一起分发。 */
+async function buildLicenses() {
+  await mkdir(LICENSE_OUT, { recursive: true });
+  for (const name of LICENSE_FILES) {
+    const src = join(LICENSE_SRC, name);
+    const dst = join(LICENSE_OUT, name);
+    try {
+      await copyFile(src, dst);
+      console.log(`licenses/${name}: ${sizeKb(await outputSize(dst))} KB`);
+    } catch (err) {
+      console.warn(`licenses/${name}: skipped (${err.code || err.message})`);
+    }
+  }
 }
 
 /** 给 index.html 里的本地 css/js 加上内容摘要，避免版本号靠手工维护。 */
@@ -168,7 +187,8 @@ async function writeServiceWorker(index, modelFiles) {
     "./icons/icon-512.png",
     "./icons/icon-maskable-192.png",
     "./icons/icon-maskable-512.png",
-    "./icons/icon-180.png"
+    "./icons/icon-180.png",
+    ...LICENSE_FILES.map((name) => "./licenses/" + name)
   ];
   const cacheInput = VERSION + "\n" + sha(Buffer.from(index.html)) + "\n" + assets.join("\n") + "\n" + modelHashes.join("\n");
   const cacheName = `virtual-chemistry-lab-v${VERSION.replace(/\./g, "")}-${sha(cacheInput)}`;
@@ -182,6 +202,7 @@ async function writeServiceWorker(index, modelFiles) {
 await buildScripts();
 await buildStyles();
 const modelFiles = await buildModelAssets();
+await buildLicenses();
 const index = await stampIndex();
 const cacheName = await writeServiceWorker(index, modelFiles);
 console.log(`static assets: ${index.refs.size} fingerprinted`);

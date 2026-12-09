@@ -79,6 +79,17 @@
 ## 四、发布前建议
 
 - 商业发行、应用商店上架或收费前，优先把 `src/reagent-catalog.js` 的 240 项扩展数据替换为独立整理的清单，或取得原网站授权。
-- 若只面向初中教学，可考虑把扩展目录裁剪为 41 项核心试剂，进一步降低数据来源风险；当前 30 个预设不依赖扩展目录。
+- 若只面向初中教学，可考虑把扩展目录裁剪到当前核心试剂规模（约 47 项），进一步降低数据来源风险；当前 30 个预设不依赖扩展目录。
 - “人教版”仅用于说明教材版本，不应在宣传中写成“官方授权”“指定软件”或使用人民教育出版社的商标、封面、插图。
 - 保留本审计文件与第三方许可证随发行包分发。
+
+## 五、随包分发与安全整改（2026-12-09）
+
+1. 新增根目录 `NOTICE`，明确 `src/reagent-catalog.js` 第一块 240 项历史数据不属于 MIT 授权范围；商业发行前仍需替换、裁剪或取得许可。
+2. 新增 `licenses/`，包含 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`、`COPYRIGHT_AUDIT.md` 与完整 `DISCLAIMER.md`。
+3. `scripts/build.mjs` 构建时把声明复制到 `web/licenses/` 并加入 Service Worker 缓存；`tools/offline_builder.py` 把声明嵌入单文件离线 HTML；PWA 包已实际包含 `licenses/`。
+4. Windows 与 Android 源目录已同步 `web/licenses/`；Windows 包已重打，`app.asar` 内确认存在 `web/licenses/`。Android 源码清单已改为 `allowBackup=false` 与 `screenOrientation=fullUser`，并关闭 WebView 的 fileURLs/universalAccess；APK 已用 debug keystore 重签，`licenses/` 已进入 APK，上架前仍需换 release keystore。
+5. Web/离线版新增首次启动安全、年龄/监护人与隐私确认，以及“关于 / 开源许可”入口；首次启动未确认时不能关闭提示。
+6. 危险试剂门禁增加按名称补正的高危试剂（氯水、氯化氢、一氧化碳、钠/锂、红磷、汽油、四氯化碳、过氧化钠、溴酸钾、硫化钠、氟化钠、氧化汞、硝酸银等），并修正苯甲酸/苯甲酸钠被“苯”误判为有毒。
+7. 风险扫描从只扫描当前烧杯改为扫描全部烧杯，补充酸+次氯酸盐、酸+硫化物、酸+亚硫酸盐、酸+硫氰酸盐、铵盐+碱、钠/锂+水、过氧化物+有机物、氯气/硫化氢/二氧化硫/氨气等提示；对“本版本未建模”的组合明确提示不能据此判断安全。
+8. 仍需完成：历史 240 项数据的最终处置、GitHub Release 资产替换；Windows / Android / PWA / 离线四个包已重打，Android 仍为 debug 证书，上架前需换 release keystore。
