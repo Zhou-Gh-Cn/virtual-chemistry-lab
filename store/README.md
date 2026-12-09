@@ -59,7 +59,7 @@ $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
 
 Gradle 工程在 `android/`，网页资源从仓库根目录 `web/` 自动同步，不需要在 Android 目录再维护一份 HTML/CSS/JS。
 
-当前 release APK/AAB 只在本地 `release/store/`，GitHub Release v1.5.1 仍保留旧 Debug APK；提交商店时用本地 release 包，不要下载旧 Release 资产。隐私页已加入 GitHub Pages 工作流，推送后地址为 `https://zhou-gh-cn.github.io/virtual-chemistry-lab/privacy.html`。
+当前 release APK/AAB 已同步到 GitHub Release v1.5.1，替换了旧的 Debug APK；提交商店时用带 `-release` 的 APK，AAB 只用于商店后台上传。隐私页已上线：`https://zhou-gh-cn.github.io/virtual-chemistry-lab/privacy.html`。
 
 ## 仍需你补的账号信息
 
