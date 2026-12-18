@@ -3,6 +3,7 @@ import base64
 import json
 import os
 import pathlib
+import time
 import traceback
 import urllib.error
 import urllib.parse
@@ -11,9 +12,10 @@ import urllib.request
 REPO = os.environ['GITHUB_REPOSITORY']
 TOKEN = os.environ['GITHUB_TOKEN']
 API = 'https://api.github.com'
+TITLE = 'v1.6.0 · 试剂库重构至 902 种 + Windows Vulkan 渲染（非商业归档）'
 
 
-def req(method, url, data=None, content_type=None, timeout=300):
+def req(method, url, data=None, content_type=None, timeout=300, quiet=False):
     r = urllib.request.Request(url, data=data, method=method)
     r.add_header('Authorization', 'Bearer ' + TOKEN)
     r.add_header('Accept', 'application/vnd.github+json')
@@ -26,10 +28,12 @@ def req(method, url, data=None, content_type=None, timeout=300):
             return resp.read(), resp.status
     except urllib.error.HTTPError as exc:
         body = exc.read().decode('utf-8', 'replace')
-        print(f'HTTP {exc.code} {method} {url}\n{body}', flush=True)
-        for key in ('x-accepted-github-permissions', 'x-github-request-id', 'x-ratelimit-remaining'):
-            if key in exc.headers:
-                print(f'  {key}: {exc.headers[key]}', flush=True)
+        if not quiet:
+            print(f'HTTP {exc.code} {method} {url}\n{body}', flush=True)
+            for key in ('x-accepted-github-permissions', 'x-github-request-id', 'x-ratelimit-remaining'):
+                if key in exc.headers:
+                    print(f'  {key}: {exc.headers[key]}', flush=True)
+        exc.body_text = body
         raise
 
 
@@ -50,63 +54,57 @@ def put_debug(text):
         traceback.print_exc()
 
 
+def patch_retry(release_id, payload):
+    for attempt in range(1, 6):
+        try:
+            data, _ = req('PATCH', f'{API}/repos/{REPO}/releases/{release_id}',
+                          json.dumps(payload, ensure_ascii=False).encode('utf-8'),
+                          content_type='application/json', quiet=True)
+            return json.loads(data)
+        except urllib.error.HTTPError as exc:
+            print(f'PATCH attempt {attempt} HTTP {exc.code}: {getattr(exc, "body_text", "")}', flush=True)
+            if exc.code == 403 and attempt < 5:
+                time.sleep(6)
+                continue
+            raise
+
+
 def main():
     notes = pathlib.Path('release-notes-v160.md').read_text(encoding='utf-8')
-    release = None
+    data, _ = req('GET', f'{API}/repos/{REPO}/releases/tags/v1.6.0')
+    release = json.loads(data)
+    print('existing release', release['id'], 'name=', release.get('name'), 'body_len=', len(release.get('body') or ''), flush=True)
     try:
-        data, _ = req('GET', f'{API}/repos/{REPO}/releases/tags/v1.6.0')
-        release = json.loads(data)
-        print('existing release', release['id'], flush=True)
-    except urllib.error.HTTPError:
-        release = None
-    if release is None:
-        payload = {
-            'tag_name': 'v1.6.0',
-            'target_commitish': 'b547ce439055d5189d2f5b217fe743464d2d9813',
-            'name': 'v1.6.0 · 试剂库重构至 902 种 + Windows Vulkan 渲染（非商业归档）',
-            'body': notes,
-            'draft': False,
-            'prerelease': False,
-        }
-        try:
-            data, _ = req('POST', f'{API}/repos/{REPO}/releases',
-                          json.dumps(payload, ensure_ascii=False).encode('utf-8'),
-                          content_type='application/json')
-            release = json.loads(data)
-            print('created release', release['id'], flush=True)
-        except urllib.error.HTTPError as exc:
-            print('full payload failed; trying minimal payload', flush=True)
-            try:
-                data, _ = req('POST', f'{API}/repos/{REPO}/releases',
-                              json.dumps({'tag_name': 'v1.6.0', 'name': 'v1.6.0'}).encode('utf-8'),
-                              content_type='application/json')
-                release = json.loads(data)
-                print('created minimal release', release['id'], flush=True)
-            except urllib.error.HTTPError as exc2:
-                put_debug('full payload failed:\n' + str(exc) + '\nminimal payload failed:\n' + str(exc2) + '\n' + traceback.format_exc())
-                raise
-    else:
-        payload = {'body': notes, 'name': 'v1.6.0 · 试剂库重构至 902 种 + Windows Vulkan 渲染（非商业归档）'}
-        data, _ = req('PATCH', f'{API}/repos/{REPO}/releases/{release["id"]}',
-                      json.dumps(payload, ensure_ascii=False).encode('utf-8'),
-                      content_type='application/json')
-        release = json.loads(data)
-
-    existing = {a['name']: a['id'] for a in release.get('assets', [])}
+        data = patch_retry(release['id'], {'name': TITLE})
+        print('patched name ->', data.get('name'), flush=True)
+        data = patch_retry(release['id'], {'body': notes})
+        print('patched body len ->', len(data.get('body') or ''), flush=True)
+    except Exception:
+        info = traceback.format_exc()
+        print(info, flush=True)
+        put_debug(info)
+        raise
+    release = data
+    existing = {a['name']: a for a in release.get('assets', [])}
     upload_url = release['upload_url'].split('{')[0]
     dist = sorted(pathlib.Path('dist').iterdir())
     total = len(dist)
-    print('assets on release before upload:', list(existing.keys()), flush=True)
+    print('assets on release:', [(a['name'], a['size']) for a in existing.values()], flush=True)
     for index, path in enumerate(dist, 1):
         name = path.name
-        print(f'[{index}/{total}] {name} ({path.stat().st_size} bytes)', flush=True)
-        if name in existing:
-            req('DELETE', f'{API}/repos/{REPO}/releases/assets/{existing[name]}')
+        size = path.stat().st_size
+        cur = existing.get(name)
+        if cur and cur.get('size') == size:
+            print(f'[{index}/{total}] {name} already present ({size} bytes), skip', flush=True)
+            continue
+        print(f'[{index}/{total}] {name} ({size} bytes)', flush=True)
+        if cur:
+            req('DELETE', f'{API}/repos/{REPO}/releases/assets/{cur["id"]}')
         data = path.read_bytes()
         url = upload_url + '?name=' + urllib.parse.quote(name)
         req('POST', url, data, content_type='application/octet-stream', timeout=600)
         print('  uploaded', flush=True)
-    print('all assets uploaded', flush=True)
+    print('all assets ready', flush=True)
 
 
 if __name__ == '__main__':
