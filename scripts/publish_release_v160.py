@@ -3,6 +3,7 @@ import json
 import os
 import pathlib
 import sys
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,10 +27,24 @@ def req(method, url, data=None, content_type=None, timeout=300):
     except urllib.error.HTTPError as exc:
         body = exc.read().decode('utf-8', 'replace')
         print(f'HTTP {exc.code} {method} {url}\n{body}', flush=True)
+        for key in ('x-accepted-github-permissions', 'x-oauth-scopes', 'x-github-request-id', 'x-ratelimit-remaining'):
+            if key in exc.headers:
+                print(f'  {key}: {exc.headers[key]}', flush=True)
         raise
 
 
 def main():
+    try:
+        data, _ = req('GET', f'{API}/repos/{REPO}')
+        info = json.loads(data)
+        print('token repo permissions:', info.get('permissions'), 'default_branch:', info.get('default_branch'), 'private:', info.get('private'), flush=True)
+        data, _ = req('GET', f'{API}/repos/{REPO}/actions/permissions')
+        print('actions permissions:', data.decode('utf-8', 'replace'), flush=True)
+        data, _ = req('GET', f'{API}/user')
+        print('user:', data.decode('utf-8', 'replace')[:300], flush=True)
+    except Exception:
+        print('diagnostic fetch failed', flush=True)
+        traceback.print_exc()
     notes = pathlib.Path('release-notes-v160.md').read_text(encoding='utf-8')
     release = None
     try:
@@ -63,6 +78,7 @@ def main():
     upload_url = release['upload_url'].split('{')[0]
     dist = sorted(pathlib.Path('dist').iterdir())
     total = len(dist)
+    print('assets on release before upload:', list(existing.keys()), flush=True)
     for index, path in enumerate(dist, 1):
         name = path.name
         print(f'[{index}/{total}] {name} ({path.stat().st_size} bytes)', flush=True)
