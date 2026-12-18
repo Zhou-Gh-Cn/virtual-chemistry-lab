@@ -3,7 +3,6 @@ import base64
 import json
 import os
 import pathlib
-import sys
 import traceback
 import urllib.error
 import urllib.parse
@@ -28,31 +27,30 @@ def req(method, url, data=None, content_type=None, timeout=300):
     except urllib.error.HTTPError as exc:
         body = exc.read().decode('utf-8', 'replace')
         print(f'HTTP {exc.code} {method} {url}\n{body}', flush=True)
-        for key in ('x-accepted-github-permissions', 'x-oauth-scopes', 'x-github-request-id', 'x-ratelimit-remaining'):
+        for key in ('x-accepted-github-permissions', 'x-github-request-id', 'x-ratelimit-remaining'):
             if key in exc.headers:
                 print(f'  {key}: {exc.headers[key]}', flush=True)
         raise
 
 
+def put_debug(text):
+    try:
+        path = '.release-debug-v160.txt'
+        sha = None
+        try:
+            data, _ = req('GET', f'{API}/repos/{REPO}/contents/{path}')
+            sha = json.loads(data).get('sha')
+        except urllib.error.HTTPError:
+            pass
+        payload = {'message': 'Record v1.6.0 release API diagnostics', 'content': base64.b64encode(text.encode('utf-8')).decode(), 'branch': 'main'}
+        if sha:
+            payload['sha'] = sha
+        req('PUT', f'{API}/repos/{REPO}/contents/{path}', json.dumps(payload).encode(), content_type='application/json')
+    except Exception:
+        traceback.print_exc()
+
+
 def main():
-    try:
-        data, _ = req('GET', f'{API}/repos/{REPO}')
-        info = json.loads(data)
-        print('token repo permissions:', info.get('permissions'), 'default_branch:', info.get('default_branch'), 'private:', info.get('private'), flush=True)
-    except Exception:
-        print('repo diagnostic failed', flush=True)
-        traceback.print_exc()
-    try:
-        body = json.dumps({'message': 'Probe token contents write', 'content': base64.b64encode(b'probe').decode(), 'branch': 'main'})
-        data, _ = req('PUT', f'{API}/repos/{REPO}/contents/.release-api-probe', body.encode(), content_type='application/json')
-        info = json.loads(data)
-        print('probe PUT ok, sha=', info.get('content', {}).get('sha'), flush=True)
-        delbody = json.dumps({'message': 'Remove probe', 'sha': info['content']['sha'], 'branch': 'main'})
-        req('DELETE', f'{API}/repos/{REPO}/contents/.release-api-probe', delbody.encode(), content_type='application/json')
-        print('probe DELETE ok', flush=True)
-    except Exception:
-        print('probe failed', flush=True)
-        traceback.print_exc()
     notes = pathlib.Path('release-notes-v160.md').read_text(encoding='utf-8')
     release = None
     try:
@@ -70,11 +68,23 @@ def main():
             'draft': False,
             'prerelease': False,
         }
-        data, _ = req('POST', f'{API}/repos/{REPO}/releases',
-                      json.dumps(payload, ensure_ascii=False).encode('utf-8'),
-                      content_type='application/json')
-        release = json.loads(data)
-        print('created release', release['id'], flush=True)
+        try:
+            data, _ = req('POST', f'{API}/repos/{REPO}/releases',
+                          json.dumps(payload, ensure_ascii=False).encode('utf-8'),
+                          content_type='application/json')
+            release = json.loads(data)
+            print('created release', release['id'], flush=True)
+        except urllib.error.HTTPError as exc:
+            print('full payload failed; trying minimal payload', flush=True)
+            try:
+                data, _ = req('POST', f'{API}/repos/{REPO}/releases',
+                              json.dumps({'tag_name': 'v1.6.0', 'name': 'v1.6.0'}).encode('utf-8'),
+                              content_type='application/json')
+                release = json.loads(data)
+                print('created minimal release', release['id'], flush=True)
+            except urllib.error.HTTPError as exc2:
+                put_debug('full payload failed:\n' + str(exc) + '\nminimal payload failed:\n' + str(exc2) + '\n' + traceback.format_exc())
+                raise
     else:
         payload = {'body': notes, 'name': 'v1.6.0 · 试剂库重构至 902 种 + Windows Vulkan 渲染（非商业归档）'}
         data, _ = req('PATCH', f'{API}/repos/{REPO}/releases/{release["id"]}',
