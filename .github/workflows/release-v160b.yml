@@ -32,11 +32,10 @@ jobs:
           ls -l dist
           for f in dist/*; do test -s "$f" || { echo "missing $f"; exit 1; }; done
           sha256sum dist/VirtualChemistryLab-Windows-v1.6.0.zip dist/VirtualChemistryLab-Android-v1.6.0.apk dist/VirtualChemistryLab-PWA-v1.6.0.zip
-      - name: Create GitHub release
+      - name: Create GitHub release via API
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.6.0 >/dev/null 2>&1; then echo 'release v1.6.0 already exists'; ls -l dist; exit 0; fi
           cat > notes.md <<'NOTES'
           **当前分发口径（D 方案，2026-12-18）：非商业归档版**
 
@@ -81,17 +80,44 @@ jobs:
           - 240 项历史试剂数据不在这份 MIT 授权范围之内，项目也不对其授予商业使用、再分发或再许可。
           - 公开 GitHub / Release 仍然属于向公众分发；“非商业”标签不会自动消除第三方网站条款、汇编著作权或反不正当竞争风险。
           NOTES
-          gh release create v1.6.0 \
-            --target b547ce439055d5189d2f5b217fe743464d2d9813 \
-            --title "v1.6.0 · 试剂库重构至 902 种 + Windows Vulkan 渲染（非商业归档）" \
-            -F notes.md \
-            dist/VirtualChemistryLab-Windows-v1.6.0.zip \
-            dist/VirtualChemistryLab-Android-v1.6.0.apk \
-            dist/VirtualChemistryLab-Android-v1.6.0-release.apk \
-            dist/VirtualChemistryLab-Android-v1.6.0-release.aab \
-            dist/VirtualChemistryLab-PWA-v1.6.0.zip \
-            dist/VirtualChemistryLab-Offline-v1.6.0.html \
-            'dist/VirtualChemistryLab-Store-Materials-v1.6.0.zip' \
-            dist/SHA256.txt \
-            dist/SHA256.json \
-            dist/SHA256-store.txt
+          python3 - <<'PY'
+          import json, pathlib
+          body = pathlib.Path('notes.md').read_text(encoding='utf-8')
+          payload = {
+              'tag_name': 'v1.6.0',
+              'target_commitish': 'b547ce439055d5189d2f5b217fe743464d2d9813',
+              'name': 'v1.6.0 · 试剂库重构至 902 种 + Windows Vulkan 渲染（非商业归档）',
+              'body': body,
+              'draft': False,
+              'prerelease': False,
+          }
+          pathlib.Path('release.json').write_text(json.dumps(payload, ensure_ascii=False), encoding='utf-8')
+          PY
+          curl -fsS -X POST \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -H "Content-Type: application/json" \
+            --data-binary @release.json \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases" > release-response.json
+          python3 - <<'PY'
+          import json
+          data=json.load(open('release-response.json',encoding='utf-8'))
+          print('release id', data.get('id'), 'upload_url', data.get('upload_url'))
+          open('upload_url.txt','w').write((data.get('upload_url') or '').replace('{?name,label}',''))
+          assert data.get('id'), data
+          PY
+          UPLOAD=$(cat upload_url.txt)
+          for f in dist/*; do
+            name=$(basename "$f")
+            enc=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "$name")
+            echo "uploading $name ($(stat -c%s "$f") bytes)"
+            curl -fsS -X POST \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@$f" \
+              "$UPLOAD?name=$enc" > /dev/null
+          done
+          echo 'all assets uploaded'
