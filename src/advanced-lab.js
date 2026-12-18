@@ -81,11 +81,11 @@
       irritant: {label:'刺激性', cls:'toxic', short:'刺', tip:'粉尘或蒸气可能刺激呼吸道、眼睛和皮肤。'}
     };
 
-    const flammableNames = /(乙醇|乙醚|丙酮|甲醇|石油醚|煤油|松节油|苯乙烯|丙烯酸|乙酸乙酯|乙酸酐|正己烷|环己烷|四氢呋喃|液体石蜡|白磷|镁粉|铝粉|硫粉|金属钠|钠块|钾块|锂片)/;
-    const toxicNames = /(氯化汞|碘化汞|硝酸铅|铬酸铅|重铬酸|铬酸|苯胺|硝基苯|甲醛|苯|甲苯|二甲苯|四氯乙烯|三氯甲烷|二氯甲烷|甲醇|乙腈|吡啶|硫氰酸|氰化)/;
-    const oxidizerNames = /(高锰酸|重铬酸|铬酸|过硫酸|过碳酸|过硼酸|高碘酸|高氯酸|氯酸|硝酸|过氧化氢|次氯酸)/;
-    const corrosiveNames = /^(稀盐酸|浓盐酸|稀硫酸|浓硫酸|稀硝酸|浓硝酸|高氯酸|氢溴酸|氢碘酸|氢氟酸|铬酸溶液|氢氧化|氨水|硫化铵|硫氢化钠|次氯酸)/;
-    const toxicGasNames = /(氯气|氟气|硫化氢|二氧化硫|二氧化氮|一氧化氮|磷化氢|硅烷|光气|氰化氢|氨气)/;
+    const flammableNames = /(乙醇|乙醚|丙酮|甲醇|石油醚|煤油|松节油|苯乙烯|丙烯酸|乙酸乙酯|乙酸酐|正己烷|环己烷|四氢呋喃|液体石蜡|白磷|镁粉|铝粉|硫粉|金属钠|钠块|钾块|锂片|二硫化碳|环氧丙烷|环氧氯丙烷|环氧乙烷|丙烯腈|乙二胺|三乙胺|二乙烯三胺|正戊烷|正庚烷|正辛烷|正癸烷|异辛烷|环戊烷|甲基环己烷|正戊醇|异丁醇|叔丁醇|正己醇|正辛醇|环己醇|环己酮|2-丁酮|丁酮|甲基异丁基酮|丙醛|丁醛|糠醛|苯甲醇|苯甲醚|苯乙醚|氯苯|溴苯|碘苯|硝基甲烷|硝基乙烷|乙酸甲酯|乙酸丙酯|乙酸异丙酯|乙酸丁酯|乙酸异戊酯|乙酸苄酯|乙酸苯酯|甲酸甲酯|甲酸乙酯|丙酸乙酯|丁酸乙酯|苯甲酸甲酯|苯甲酸乙酯|甲基丙烯酸|丙烯酸丁酯|甲基叔丁基醚|二异丙醚|乙二醇单甲醚|乙二醇单丁醚|乙二醇二甲醚|二氧六环|磷酸三丁酯|柠檬烯|氯甲烷|氯乙烯|偏二氯乙烯|二甲醚|甲硫醇|甲胺|乙胺|四氟乙烯|丙二烯|丁烯|环丙烷|环丁烷|异戊二烯|新戊烷|乙硼烷|锗烷)/;
+    const toxicNames = /(氯化汞|碘化汞|硝酸铅|铬酸铅|重铬酸|铬酸|苯胺|硝基苯|甲醛|苯|甲苯|二甲苯|四氯乙烯|三氯甲烷|二氯甲烷|甲醇|乙腈|吡啶|硫氰酸|氰化|三氧化二砷|砷酸|亚砷酸|胂|硒化氢|氟化氢|镉|汞|铍)/;
+    const oxidizerNames = /(高锰酸|重铬酸|铬酸|过硫酸|过碳酸|过硼酸|高碘酸|高氯酸|氯酸|硝酸|过氧化氢|次氯酸|溴酸钠|二氧化氯|三氧化铬|五氧化二钒|硫酸铈|过氧化钡|过氧化镁|过氧化锌)/;
+    const corrosiveNames = /^(稀盐酸|浓盐酸|稀硫酸|浓硫酸|稀硝酸|浓硝酸|高氯酸|氢溴酸|氢碘酸|氢氟酸|浓氢氟酸|铬酸溶液|氢氧化|氨水|浓氨水|硫化铵|硫氢化钠|次氯酸|发烟硫酸|发烟硝酸|王水|浓磷酸|氯酸溶液|溴酸溶液|碘酸溶液|三氟甲磺酸|三氟乙酸|氟化氢|溴化氢|碘化氢|氯化氢|四氯化钛|四氯化锡|四氯化硅|三氯化磷|三氯氧磷|二氯亚砜|五氯化磷|三氟化氯|四氧化二氮|液溴)/;
+    const toxicGasNames = /(氯气|氟气|硫化氢|二氧化硫|二氧化氮|一氧化氮|磷化氢|硅烷|光气|氰化氢|氰气|氨气|二氧化氯|四氧化二氮|氟化氢|溴化氢|碘化氢|硒化氢|胂|锗烷|乙硼烷|二硫化碳|三氟化氯|六氟化钨|甲硫醇)/;
 
     // 名称正则只能做兜底；这些是已知会漏检/误判的常见试剂，按名称补正。
     const HAZARD_OVERRIDES = Object.create(null);
@@ -130,7 +130,95 @@
       ['硝酸铵', ['oxidizer']],
       ['苯甲酸', []],
       ['苯甲酸钠', []],
-      ['苯甲酸溶液', []]
+      ['苯甲酸溶液', []],
+      // e3 扩充批次（v1.6.0）危险分类补正
+      ['金属钾', ['flammable', 'waterReactive', 'corrosive']],
+      ['钙', ['flammable', 'waterReactive']],
+      ['锶', ['flammable', 'waterReactive']],
+      ['钡', ['flammable', 'waterReactive', 'toxic']],
+      ['钛粉', ['flammable']],
+      ['三氧化铬', ['oxidizer', 'corrosive', 'toxic']],
+      ['五氧化二钒', ['oxidizer', 'toxic']],
+      ['氧化铍', ['toxic']],
+      ['三氧化二砷', ['toxic']],
+      ['氧化镉', ['toxic']],
+      ['镉粒', ['toxic']],
+      ['氯化镉', ['toxic']],
+      ['硝酸镉', ['oxidizer', 'toxic']],
+      ['硫酸镉', ['toxic']],
+      ['碳酸镉', ['toxic']],
+      ['氢氧化镉', ['toxic']],
+      ['硫化镉', ['toxic']],
+      ['碘化镉', ['toxic']],
+      ['氯化镉溶液', ['toxic']],
+      ['硝酸镉溶液', ['toxic']],
+      ['硫酸镉溶液', ['toxic']],
+      ['汞', ['toxic']],
+      ['氯化汞', ['toxic']],
+      ['氯化亚汞', ['toxic']],
+      ['溴化汞', ['toxic']],
+      ['硝酸汞', ['oxidizer', 'toxic']],
+      ['硝酸亚汞', ['toxic']],
+      ['硫酸汞', ['toxic']],
+      ['氯化汞溶液', ['toxic']],
+      ['硝酸汞溶液', ['toxic']],
+      ['氰化钠', ['toxic']],
+      ['氰化钾', ['toxic']],
+      ['氟化铵', ['corrosive', 'toxic']],
+      ['氟化氢铵', ['corrosive', 'toxic']],
+      ['浓氢氟酸', ['corrosive', 'toxic']],
+      ['发烟硫酸', ['corrosive', 'oxidizer']],
+      ['发烟硝酸', ['corrosive', 'oxidizer']],
+      ['王水', ['corrosive', 'oxidizer']],
+      ['浓磷酸', ['corrosive']],
+      ['高氯酸铵', ['oxidizer']],
+      ['高氯酸钠', ['oxidizer']],
+      ['氯酸钠', ['oxidizer', 'toxic']],
+      ['亚氯酸钠', ['oxidizer', 'toxic']],
+      ['溴酸钠', ['oxidizer']],
+      ['碘酸钠', ['oxidizer']],
+      ['高锰酸钠', ['oxidizer']],
+      ['过硫酸钠', ['oxidizer']],
+      ['过氧化钡', ['oxidizer', 'irritant']],
+      ['过氧化镁', ['oxidizer', 'irritant']],
+      ['过氧化锌', ['oxidizer', 'irritant']],
+      ['硫酸铈', ['oxidizer']],
+      ['硫酸铈溶液', ['oxidizer']],
+      ['三氯化磷', ['corrosive', 'waterReactive']],
+      ['三氯氧磷', ['corrosive', 'waterReactive']],
+      ['二氯亚砜', ['corrosive', 'waterReactive']],
+      ['五氯化磷', ['corrosive', 'waterReactive']],
+      ['四氯化钛', ['corrosive', 'waterReactive']],
+      ['四氯化锡', ['corrosive', 'waterReactive']],
+      ['四氯化硅', ['corrosive', 'waterReactive']],
+      ['三氟乙酸', ['corrosive']],
+      ['三氟甲磺酸', ['corrosive']],
+      ['液溴', ['corrosive', 'toxic']],
+      ['硫化钾溶液', ['corrosive', 'toxic']],
+      ['氟化氢', ['corrosive', 'toxic']],
+      ['溴化氢', ['corrosive', 'toxic']],
+      ['碘化氢', ['corrosive', 'toxic']],
+      ['二氧化氯', ['oxidizer', 'toxic']],
+      ['四氧化二氮', ['oxidizer', 'toxic', 'corrosive']],
+      ['氰化氢', ['toxic']],
+      ['氰气', ['toxic']],
+      ['光气', ['toxic']],
+      ['胂', ['toxic']],
+      ['硒化氢', ['toxic']],
+      ['乙硼烷', ['flammable', 'toxic']],
+      ['锗烷', ['flammable', 'toxic']],
+      ['三氟化氯', ['oxidizer', 'corrosive']],
+      ['六氟化钨', ['corrosive', 'toxic']],
+      ['环氧乙烷', ['flammable', 'toxic']],
+      ['氯甲烷', ['flammable', 'toxic']],
+      ['氯乙烯', ['flammable', 'toxic']],
+      ['偏二氯乙烯', ['flammable', 'toxic']],
+      ['二甲醚', ['flammable']],
+      ['甲硫醇', ['flammable', 'toxic']],
+      ['甲胺', ['flammable', 'corrosive']],
+      ['二甲胺', ['flammable', 'corrosive']],
+      ['三甲胺', ['flammable', 'corrosive']],
+      ['乙胺', ['flammable', 'corrosive']]
     ].forEach(function(pair){ HAZARD_OVERRIDES[pair[0]]=pair[1]; });
 
     const HAZARD_CACHE = new Map();

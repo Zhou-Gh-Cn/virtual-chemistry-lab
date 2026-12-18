@@ -2,7 +2,7 @@
 
 面向初中化学教学的多文件 3D 实验台：在暗色实验台上自由摆放烧杯和器材，加入试剂后实时观察颜色、气泡、沉淀、温度与 pH 变化。
 
-> 当前版本：**v1.5.1** ｜ [网页版](https://zhou-gh-cn.github.io/virtual-chemistry-lab/) ｜ [Windows / Android / PWA / 离线包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.5.1)
+> 当前版本：**v1.6.0** ｜ [网页版](https://zhou-gh-cn.github.io/virtual-chemistry-lab/) ｜ [Windows / Android / PWA / 离线包](https://github.com/Zhou-Gh-Cn/virtual-chemistry-lab/releases/tag/v1.6.0)
 >
 > **当前分发口径（D 方案）**：这是一个个人学习/课堂教学演示用的非商业版本，不提交应用商店、不收费、不做商业分发。240 项历史试剂数据仍保留，但不属于 MIT 授权范围；详见 `NONCOMMERCIAL.md`、`NOTICE` 和 `COPYRIGHT_AUDIT.md`。
 
@@ -17,7 +17,7 @@
 - Windows 桌面版默认使用 ANGLE 的 Vulkan 后端渲染 WebGL2，界面右下角显示实际 GPU 后端（Vulkan / D3D11）；旧驱动可用 `VirtualChemistryLab.exe --vcl-angle=d3d11` 回退。浏览器版、PWA、离线 HTML 与 Android WebView 的 GPU 后端由浏览器和系统决定，网页没有强制 Vulkan 的 API
 - 完整实验室环境：悬挂灯带、墙面管线与阀门、玻璃试剂柜、蒸馏装置、滴定架、灭火器、挂钟、洗瓶和纸巾架
 - 精细器材模型：铁架台的铸铁底座、双重夹与蝶形螺母，酒精灯的调焰轮与灯帽链，分析天平的玻璃防风罩和数字屏，量筒刻度、温度计刻度与 5 孔试管架
-- 3 个可拖动烧杯，试剂架 458 张试剂卡片：内置 47 项核心试剂 + 438 项扩展目录（其中 198 项为独立整理的锂/铯/锶/镍/钴盐、分析试剂、有机溶剂与稀有气体），按名称去重后并入；扩展目录的来源与授权说明见 `COPYRIGHT_AUDIT.md`，试剂与器材均支持搜索和分类筛选
+- 3 个可拖动烧杯，试剂架 902 种试剂：内置 47 项核心试剂 + 882 项扩展目录（历史兼容 240 项 + 独立整理 198 项 + e3 扩充 444 项，新增覆盖镉/汞/铋/铈/镧/铷盐、氟/氯/溴/碘化物、磷酸盐与缩合磷酸盐、铬酸盐与高卤酸盐、金属有机与检验试剂、醚/酯/酮/醇等有机溶剂及氟代烃、稀有气体等），按名称去重后并入；试剂架按需创建卡片并每批展开 120 项，900 项大目录也不阻塞首屏；扩展目录的来源与授权说明见 `COPYRIGHT_AUDIT.md`，试剂与器材均支持搜索和分类筛选
 - 气体试剂通过「通入」加入烧杯，空气会拆成 O₂ + N₂；液体保留离子/分子组成，固体进入 `b.solids`，新增试剂可直接参与已有颜色、pH 与反应判定
 - 72 个反应模板，覆盖中和、碳酸盐、金属与酸、置换、沉淀、气体吸收、氧化还原和燃烧条件；新增扩展试剂不强行绑定反应模板
 - 自动配平方程式；氧化还原反应额外给出氧化/还原半反应与电子转移数
@@ -73,7 +73,7 @@ web/
     advanced.css        滴定、热力学与危险试剂面板
   js/
     app.js              UI、化学引擎、任务与 2D 兜底（压缩混淆后的运行版）
-    reagent-catalog.js 扩展试剂目录的紧凑编码模块（Proxy + 位标记）
+    reagent-catalog.js 扩展试剂目录入口（esbuild 打包 src/reagents/* 后的运行版）
     advanced-lab.js     滴定曲线、热力学/动力学与危险试剂门禁（构建产物）
     thermo.js           活度、混合热、相变潜热与量热模型（构建产物）
     stage3d.bundle.js   Three.js 场景运行时（压缩后的构建产物）
@@ -83,7 +83,19 @@ scripts/
   build-web.mjs         兼容旧命令，内部转调 build.mjs
 src/
   app.js                UI/化学引擎可读源码
-  reagent-catalog.js    扩展试剂目录可读源码
+  reagent-catalog.js    扩展试剂目录入口（导入 ./reagents/index.js）
+  reagents/
+    index.js            浏览器入口：装配目录并挂载 window.__EXTRA_REAGENTS__ / __EXTRA_SPECIES__
+    catalog.js          纯函数装配入口（Node 校验脚本与浏览器共用）
+    schema.js           化学式 Unicode 下标转换、去重登记与 e3 批次工厂
+    legacy-240.js       历史 240 项压缩数据解析（非 MIT，保留 NOTICE）
+    independent-198.js  第二批 198 项独立整理数据（保留 e2_* 原编号）
+    additions-solid.js  固体：单质、氧化物、过氧化物、氢氧化物
+    additions-solid-salts.js  固体：卤化物、含氧酸盐、硫化物、硅酸盐
+    additions-solid-organic.js 固体：有机物与检验试剂
+    additions-liquid.js 液体：无机酸碱/盐溶液、纯无机液体与有机溶剂
+    additions-gas.js    气体：稀有气体、卤化氢、氢化物与挥发物蒸气
+    additions-species.js 新增离子/物种
   advanced-lab.js       高级实验可读源码
   stage3d.js            3D 场景源码、材质、拾取与动画
   models/               可独立维护的器材 3D 模型
@@ -93,6 +105,10 @@ src/
     assets/             六种器材的 GLB 资产与 manifest.json
     *.model.js          试管、烧瓶、集气瓶、坩埚等独立模型源码
   sw.template.js        Service Worker 模板（构建时注入缓存清单）
+tools/validate-reagents.mjs  试剂库数据校验（唯一性、字段、物种引用与化学式）
+desktop/windows/
+  main.js              Electron 主进程：默认 use-angle=vulkan，支持 --vcl-angle=d3d11 回退
+  package.json         桌面壳依赖（Electron 45.6.1 / @electron/packager 20.3.1）
   css/*.css             CSS 分层源码
 COPYRIGHT_AUDIT.md      版权、教材对齐与扩展试剂来源说明
 THIRD_PARTY_NOTICES.md  第三方组件许可证

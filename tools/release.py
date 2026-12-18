@@ -47,10 +47,8 @@ ROOT_LOCK = ROOT / "package-lock.json"
 WIN_DIR = ROOT / "release" / "_build" / "windows-src"
 WIN_PACKAGE = WIN_DIR / "package.json"
 WIN_LOCK = WIN_DIR / "package-lock.json"
-ANDROID_MANIFEST = (
-    ROOT / "release" / "_build" / "android-src" / "app" / "src" / "main"
-    / "AndroidManifest.xml"
-)
+ANDROID_MANIFEST = ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+ANDROID_GRADLE = ROOT / "android" / "app" / "build.gradle.kts"
 RELEASE_DIR = ROOT / "release"
 ARCHIVE_DIR = RELEASE_DIR / "archive"
 PACKAGE_README = RELEASE_DIR / "README-四种应用包.txt"
@@ -116,18 +114,19 @@ def sync_version(new: str, bump_android_code: bool = False) -> list[str]:
 
     if ANDROID_MANIFEST.exists():
         manifest = read_text(ANDROID_MANIFEST)
-        manifest2 = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{new}"', manifest)
-        if bump_android_code:
-            match = re.search(r'android:versionCode="(\d+)"', manifest2)
-            if not match:
-                raise SystemExit("AndroidManifest.xml 中没有找到 versionCode")
-            manifest2 = manifest2.replace(
-                f'android:versionCode="{match.group(1)}"',
-                f'android:versionCode="{int(match.group(1)) + 1}"',
-            )
-        if manifest2 != manifest:
-            write_text(ANDROID_MANIFEST, manifest2)
-            changed.append("AndroidManifest.xml")
+        if "android:versionName=" in manifest:
+            manifest2 = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{new}"', manifest)
+            if bump_android_code:
+                match = re.search(r'android:versionCode="(\d+)"', manifest2)
+                if not match:
+                    raise SystemExit("AndroidManifest.xml 中没有找到 versionCode")
+                manifest2 = manifest2.replace(
+                    f'android:versionCode="{match.group(1)}"',
+                    f'android:versionCode="{int(match.group(1)) + 1}"',
+                )
+            if manifest2 != manifest:
+                write_text(ANDROID_MANIFEST, manifest2)
+                changed.append("AndroidManifest.xml")
 
     readme = read_text(README)
     readme2 = re.sub(r"当前版本：\*\*v\d+\.\d+\.\d+\*\*", f"当前版本：**v{new}**", readme)
@@ -215,7 +214,13 @@ def cmd_check(args: argparse.Namespace) -> int:
         if ANDROID_MANIFEST.exists():
             manifest = read_text(ANDROID_MANIFEST)
             match = re.search(r'android:versionName="([^"]+)"', manifest)
-            expect("AndroidManifest versionName", match.group(1) if match else "")
+            if match:
+                expect("AndroidManifest versionName", match.group(1))
+            elif ANDROID_GRADLE.exists() and 'rootProject.file("../VERSION")' in read_text(ANDROID_GRADLE):
+                if not args.quiet:
+                    print("OK: Android 版本由 ../VERSION 注入")
+            else:
+                expect("AndroidManifest versionName", "")
         elif not args.quiet:
             print("SKIP: AndroidManifest.xml 不在当前环境")
 

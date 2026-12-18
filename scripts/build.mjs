@@ -19,7 +19,9 @@ const JS_OUT = join(WEB, "js");
 const CSS_OUT = join(WEB, "css");
 const VERSION = (await readFile(join(ROOT, "VERSION"), "utf8")).trim();
 
-const STATIC_JS = ["thermo.js", "app.js", "reagent-catalog.js", "advanced-lab.js"];
+const STATIC_JS = ["thermo.js", "app.js", "advanced-lab.js"];
+// 试剂目录由 src/reagents/* 多模块组成，需要 esbuild 打包为 IIFE。
+const BUNDLED_JS = ["reagent-catalog.js"];
 const CSS_FILES = (await readdir(join(SRC, "css")))
   .filter((name) => name.endsWith(".css"))
   .sort();
@@ -51,6 +53,22 @@ async function buildScripts() {
       logLevel: "silent"
     });
     console.log(`${name}: ${sizeKb(await outputSize(outfile))} KB`);
+  }
+
+  for (const name of BUNDLED_JS) {
+    const outfile = join(JS_OUT, name);
+    await build({
+      entryPoints: [join(SRC, name)],
+      outfile,
+      bundle: true,
+      format: "iife",
+      minify: true,
+      target: ["es2020"],
+      legalComments: "none",
+      charset: "utf8",
+      logLevel: "silent"
+    });
+    console.log(`${name}: ${sizeKb(await outputSize(outfile))} KB (bundle)`);
   }
 
   const stageOut = join(JS_OUT, "stage3d.bundle.js");

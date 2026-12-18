@@ -1,6 +1,6 @@
 {
   "name": "virtual-chemistry-lab",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -9,7 +9,8 @@
     "build": "node tools/build-models.mjs && node scripts/build.mjs",
     "build:web": "node scripts/build.mjs",
     "build:3d": "node tools/build-models.mjs && node scripts/build-3d.mjs",
-    "build:models": "node tools/build-models.mjs"
+    "build:models": "node tools/build-models.mjs",
+    "check:reagents": "node tools/validate-reagents.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

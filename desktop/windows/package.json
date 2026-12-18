@@ -1,0 +1,14 @@
+{
+  "name": "virtual-chemistry-lab-desktop",
+  "productName": "虚拟化学实验室",
+  "version": "1.6.0",
+  "private": true,
+  "description": "3D 虚拟化学实验室桌面版",
+  "main": "main.js",
+  "author": "Zhou-Gh-Cn",
+  "license": "MIT",
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.6.1"
+  }
+}

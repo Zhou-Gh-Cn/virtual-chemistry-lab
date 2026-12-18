@@ -11,12 +11,13 @@ license for code already released.
 
 The following are NOT covered by the MIT License:
 
-1. src/reagent-catalog.js — the first compact data block (`字` / `液字` / `气字`,
-   240 entries) is derived from a third-party website catalog and is retained
-   for compatibility only. See COPYRIGHT_AUDIT.md. Commercial redistribution
-   requires replacement with independently sourced data or permission from the
-   original rights holder. The second, independently compiled block (198 items)
-   is original.
+1. src/reagents/legacy-240.js (imported by src/reagent-catalog.js) — the first
+   compact data block (`字` / `液字` / `气字`, 240 entries) is derived from a
+   third-party website catalog and is retained for compatibility only. See
+   COPYRIGHT_AUDIT.md. Commercial redistribution requires replacement with
+   independently sourced data or permission from the original rights holder.
+   The second, independently compiled block (198 items, independent-198.js)
+   and the e3 additions (444 items, additions-*.js) are original factual data.
 
 2. Third-party components listed in THIRD_PARTY_NOTICES.md (Three.js, Electron,
    AndroidX / Jetpack, esbuild) remain under their respective licenses.

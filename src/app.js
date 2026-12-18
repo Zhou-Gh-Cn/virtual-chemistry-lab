@@ -759,7 +759,7 @@ const state = {
   beakers:[0,1,2].map(makeBeaker),
   selected:0, active:0, history:new Set(),
   tasks:Object.fromEntries(TASKS.map(t=>[t.id,false])),
-  log:[], doseScale:1, shelfCat:'全部', shelfQ:'',
+  log:[], doseScale:1, shelfCat:'全部', shelfQ:'', shelfLimit:120,
   shelfTab:'reagent', equipCat:'全部', equipQ:'', activeEquip:null, selectedApp:null,
   apparatus:[], apparatusRev:0, appSeq:0, tubeDrag:null, tubeHover:null, pourFrom:null,
   gasFlowSeen:false, usedDropper:false,
@@ -2763,39 +2763,52 @@ function queueEquipRender(){
 
 const REAGENT_CARD = new Map();
 let reagentEmpty = null;
+let reagentMore = null;
+const SHELF_PAGE = 120;
+let shelfFilterKey = null;
+
+/* 卡片按需创建：仅当试剂进入当前可见窗口时才生成 DOM 并缓存。
+   试剂总数已达数百项，预先创建全部卡片会造成首屏卡顿。 */
+function getReagentCard(r){
+  let el=REAGENT_CARD.get(r.id);
+  if(el) return el;
+  el=document.createElement('div');
+  el.className='reagent';
+  el.draggable=true;
+  el.dataset.id=r.id;
+  el.tabIndex=0;
+  el.setAttribute('role','button');
+  el.setAttribute('aria-label',r.name+' '+r.formula+'，按回车选中');
+  el.setAttribute('aria-pressed','false');
+  el.title=r.name+' · '+r.formula+' · '+r.cat;
+  el.innerHTML =
+    '<i class="tp" style="background:'+(TYPE_COLOR[r.cat]||'#8fa3c0')+'"></i>'+
+    '<div class="bottle" style="--c:'+r.color+'">'+
+      '<span class="cap"></span><span class="neck"></span>'+
+      '<span class="body"><span class="fill"></span><span class="shine"></span></span>'+
+    '</div>'+
+    '<span class="nm">'+r.name+'</span>'+
+    '<span class="fm">'+r.formula+'</span>';
+  REAGENT_CARD.set(r.id, el);
+  return el;
+}
+
 function ensureReagentCards(list){
-  if(REAGENT_CARD.size===REAGENTS.length) return;
-  REAGENT_CARD.clear();
-  list.textContent='';
-  for(let i=0;i<REAGENTS.length;i++){
-    const r=REAGENTS[i];
-    const el=document.createElement('div');
-    el.className='reagent';
-    el.draggable=true;
-    el.dataset.id=r.id;
-    el.tabIndex=0;
-    el.setAttribute('role','button');
-    el.setAttribute('aria-label',r.name+' '+r.formula+'，按回车选中');
-    el.setAttribute('aria-pressed','false');
-    el.title=r.name+' · '+r.formula+' · '+r.cat;
-    el.innerHTML =
-      '<i class="tp" style="background:'+(TYPE_COLOR[r.cat]||'#8fa3c0')+'"></i>'+
-      '<div class="bottle" style="--c:'+r.color+'">'+
-        '<span class="cap"></span><span class="neck"></span>'+
-        '<span class="body"><span class="fill"></span><span class="shine"></span></span>'+
-      '</div>'+
-      '<span class="nm">'+r.name+'</span>'+
-      '<span class="fm">'+r.formula+'</span>';
-    REAGENT_CARD.set(r.id, el);
-  }
+  if(list.dataset.shelfBound==='1') return;
+  list.dataset.shelfBound='1';
   reagentEmpty=document.createElement('div');
   reagentEmpty.className='shelf-empty';
   reagentEmpty.setAttribute('role','status');
   reagentEmpty.setAttribute('aria-live','polite');
   reagentEmpty.textContent='没有匹配的试剂';
   reagentEmpty.style.display='none';
-  // Cards stay in a detached pool between renders; only the filtered subset
-  // is attached to the grid, so typing never lays out 458 bottles.
+  reagentMore=document.createElement('button');
+  reagentMore.type='button';
+  reagentMore.className='shelf-more';
+  reagentMore.textContent='显示更多试剂';
+  reagentMore.hidden=true;
+  // Cards stay in a detached pool between renders; only the filtered window
+  // is attached to the grid, so typing never lays out the whole catalog.
   list.addEventListener('dragstart', function(e){
     const el=e.target.closest('.reagent');
     if(!el) return;
@@ -2808,6 +2821,12 @@ function ensureReagentCards(list){
     if(el) el.classList.remove('dragging');
   });
   list.addEventListener('click', function(e){
+    const more=e.target.closest('.shelf-more');
+    if(more){
+      state.shelfLimit=(state.shelfLimit||SHELF_PAGE)+SHELF_PAGE;
+      renderReagentList();
+      return;
+    }
     const el=e.target.closest('.reagent');
     if(el) selectReagent(el.dataset.id, el);
   });
@@ -2827,40 +2846,63 @@ function renderReagentList(){
   const q=state.shelfQ.trim().toLowerCase();
   const cat=state.shelfCat;
   const isKind=cat==='液体' || cat==='固体' || cat==='气体';
-  const frag=document.createDocumentFragment();
-  let visible=0;
-  let activeVisible=false;
+  const filterKey=cat+'\n'+q;
+  if(filterKey!==shelfFilterKey){
+    shelfFilterKey=filterKey;
+    state.shelfLimit=SHELF_PAGE;
+  }
+  const matched=[];
   for(let i=0;i<REAGENTS.length;i++){
     const r=REAGENTS[i];
-    const el=REAGENT_CARD.get(r.id);
-    if(!el) continue;
     let match=true;
     if(cat!=='全部'){
       if(isKind) match=r.kind===CAT_KIND[cat];
       else match=r.cat===cat;
     }
     if(match && q) match=REAGENT_SEARCH[r.id].indexOf(q)>=0;
-    if(!match) continue;
+    if(match) matched.push(r);
+  }
+  let limit=Math.min(matched.length, state.shelfLimit||SHELF_PAGE);
+  if(state.active){
+    let activeIndex=-1;
+    for(let i=0;i<matched.length;i++){ if(matched[i].id===state.active){ activeIndex=i; break; } }
+    if(activeIndex<0){
+      const activeEl=REAGENT_CARD.get(state.active);
+      if(activeEl){
+        activeEl.classList.remove('selected');
+        activeEl.setAttribute('aria-pressed','false');
+      }
+      state.active=null;
+    }else if(activeIndex>=limit){
+      // 已选试剂位于折叠区时自动展开到它，避免选中态被隐藏。
+      limit=activeIndex+1;
+      state.shelfLimit=limit;
+    }
+  }
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<limit;i++){
+    const r=matched[i];
+    const el=getReagentCard(r);
     const selected=r.id===state.active;
     if(selected!==el.classList.contains('selected')){
       el.classList.toggle('selected', selected);
       el.setAttribute('aria-pressed', selected?'true':'false');
     }
     frag.appendChild(el);
-    visible++;
-    if(selected) activeVisible=true;
   }
-  if(state.active && !activeVisible){
-    const activeEl=REAGENT_CARD.get(state.active);
-    if(activeEl){
-      activeEl.classList.remove('selected');
-      activeEl.setAttribute('aria-pressed','false');
+  const remaining=matched.length-limit;
+  if(reagentMore){
+    if(remaining>0){
+      reagentMore.hidden=false;
+      reagentMore.textContent='显示更多（还有 '+remaining+' 种）';
+      frag.appendChild(reagentMore);
+    }else{
+      reagentMore.hidden=true;
     }
-    state.active=null;
   }
+  frag.appendChild(reagentEmpty);
   list.replaceChildren(frag);
-  list.appendChild(reagentEmpty);
-  if(reagentEmpty) reagentEmpty.style.display=visible?'none':'';
+  if(reagentEmpty) reagentEmpty.style.display=matched.length?'none':'';
 }
 
 function clearReagentSelection(){
@@ -5079,7 +5121,14 @@ function syncMobileNav(){
   }
 }
 
+function syncCatalogCopy(){
+  const note=document.querySelector('.head-note');
+  if(!note || !REAGENT_STATS.all) return;
+  note.innerHTML='<span class="dot"></span>30 个实验预设 · '+REAGENT_STATS.all+' 种试剂 · 24 件器材 · 滴定 / 热力学 / 量热';
+}
+
 function init(){
+  syncCatalogCopy();
   buildShelf();
   buildEquipList();
   buildBeakers();

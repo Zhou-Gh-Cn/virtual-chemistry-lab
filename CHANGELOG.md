@@ -4,6 +4,44 @@
 
 日志按发布时间从新到旧排列；正式版本在前，开发阶段构建档案在文末。
 
+## [1.6.0] - 2026-12-18
+
+**试剂数据层重构 + e3 批次 444 项新试剂，试剂架拓至 902 种；Windows 桌面端保持 ANGLE Vulkan 渲染并纳入仓库化桌面壳。**
+
+### 试剂数据重构
+
+- 试剂数据从单文件拆分为 `src/reagents/`：`legacy-240.js`（历史 240 项，非 MIT）、`independent-198.js`（第二批 198 项）、`additions-solid.js` / `additions-solid-salts.js` / `additions-solid-organic.js` / `additions-liquid.js` / `additions-gas.js` / `additions-species.js`（e3 批次）与 `schema.js` / `catalog.js`。
+- `src/reagent-catalog.js` 变为入口，`scripts/build.mjs` 使用 esbuild 把 `src/reagents/*` 打包成单个 IIFE；`window.__EXTRA_REAGENTS__`、`window.__EXTRA_SPECIES__` 与 `Symbol.for('lab.reagents')` 接口保持兼容，历史项与第二批项的 ID/字段逐字节一致。
+- 新增 `prettyFormula()`：ASCII 化学式自动生成 Unicode 下标，正确处理水合物系数（`CuSO4·5H2O → CuSO₄·5H₂O`）与化学计量系数；`addSolid/addLiquid/addGas/addSpecies` 统一去重并在物种键冲突时显式报错。
+- 新增 `tools/validate-reagents.mjs`（`npm run check:reagents`）：校验名称/ID 唯一性、字段完整性、物种引用与化学式下标。
+
+### 试剂库扩充（e3 批次 444 项）
+
+- 固体 243 项：金属与单质（钾、钙、锶、钡、锡、铋、镉、铬、锰、镍、钴、钛、钨、钼、金、石墨、金刚石、富勒烯），氧化物/过氧化物/氢氧化物，氟/氯/溴/碘化物（含氯化汞、碘化汞、碘化铅、氯金酸、氯铂酸等），硫酸盐、硝酸盐、磷酸盐与缩合磷酸盐、铬酸盐与高卤酸盐、硫化物、氰化物、普鲁士蓝、硅酸盐、分子筛、有机酸盐与检验用有机物。
+- 液体 153 项：浓磷酸、发烟硫酸/硝酸、王水、浓氢氟酸、次氯酸/氯酸/溴酸/碘酸、浓氨水、氢氧化铷溶液、新阳离子（Rb/Cd/Hg/Bi/Ce/La）盐溶液、磷酸盐缓冲对、硼砂溶液、铜氨溶液、铁/亚铁氰化钾溶液、重铬酸盐/高锰酸盐/过硫酸盐溶液；纯液体与有机溶剂（汞、液溴、四氯化钛/锡/硅、三氯化磷、二氯亚砜、二硫化碳、三氟乙酸/甲磺酸、DMF/DMAc/NMP、苯甲醛/苯乙酮/苯甲醚、二氯乙烷、氯苯/溴苯/碘苯、乙酸/甲酸/苯甲酸酯类、正/异烷烃与环烷烃、戊醇/己醇/辛醇、环己酮、MIBK、丙烯腈、MTBE 等）。
+- 气体 48 项：氡、氘气、氟化氢/溴化氢/碘化氢、二氧化氯、四氧化二氮、氰化氢、氰气、光气、六氟化钨、三氟化氯、胂、乙硼烷、锗烷、硒化氢；氯甲烷、二氟一氯甲烷、四氟乙烯、六氟丙烯、氯乙烯、环氧乙烷、二甲醚、甲硫醇、甲胺/二甲胺/三甲胺/乙胺、二硫化碳/甲苯/二甲苯/乙酸乙酯/乙醚/氯仿/四氯化碳蒸气；丙二烯、丁烯异构体、环丙烷、环丁烷、异戊二烯、新戊烷、正己烷/环己烷蒸气。
+- 物种表新增 18 个阴离子与 14 个阳离子（Rb⁺、Cd²⁺、Hg²⁺、Bi³⁺、Ce³⁺/Ce⁴⁺、La³⁺、H₂PO₄⁻、HPO₄²⁻、B₄O₇²⁻、[Fe(CN)₆]³⁻/⁴⁻ 等），保证溶液标签与反应记录显示正确。
+- 危险试剂规则同步扩充：新增 90 余条名称覆盖与正则，覆盖金属钾/钙/锶/钡、汞/镉/砷/氰化物、发烟酸与王水、过氧化物/高卤酸盐、遇水反应卤化物及有毒/易燃气体。
+
+### 试剂架与界面
+
+- 900 余项试剂架改为按需创建卡片 + 每批 120 项懒加载（`显示更多（还有 N 种）`），已选试剂位于折叠区时自动展开到它；首次渲染卡片数从 458 降到 120。
+- 试剂卡名称支持两行折行、分子式省略号截断（完整信息保留在 title 提示）；头部文案的试剂数量改为运行时从 `REAGENT_STATS.all` 读取，避免再次写死。
+- 类别计数随目录自动更新：全部 902 / 液体 334 / 固体 456 / 气体 112 / 酸碱 40 / 盐 125 / 氧化 21 / 有机 121 / 指示 8 / 其他 52。
+
+### Windows 桌面端 Vulkan
+
+- 默认 `use-angle=vulkan` 之外追加 `enable-features=Vulkan`、`ignore-gpu-blocklist`、`enable-gpu-rasterization`，强制 ANGLE 走 Vulkan 并启用 GPU 光栅化；保留 `--vcl-angle=d3d11` / `gl` / `swiftshader` 回退。
+- Electron 桌面壳源码纳入主仓库 `desktop/windows/`（`main.js`、`package.json`、`README.md`）统一维护；Windows 打包版实机确认 WebGL2 renderer 为 `ANGLE (Intel, Vulkan 1.4.323 (Intel(R) Iris(R) Xe Graphics), Intel Corporation)`，角标 `3D · Vulkan · 均衡`。
+
+### 构建与发布
+
+- 版本号升至 `1.6.0`，Android `versionCode` 21。
+- 根目录 `index.html` 头部数量更新为 902；`README.md`、`NOTICE`、`NONCOMMERCIAL.md`、`COPYRIGHT_AUDIT.md` 与 `licenses/` 同步更新；`store/` 商店材料保留为历史归档。
+- 云主机 `npm run build` 与 `npm run check:reagents` 通过；Chromium 桌面 1440×900 与移动 412×915 回归 0 控制台错误。
+- 四端包重打：Windows `VirtualChemistryLab-Windows-v1.6.0.zip`、Android `VirtualChemistryLab-Android-v1.6.0.apk` / AAB（versionCode 21，v1/v2/v3 签名通过）、PWA `VirtualChemistryLab-PWA-v1.6.0.zip`（缓存 `virtual-chemistry-lab-v160-956e39d7`）与单文件离线版 `VirtualChemistryLab-Offline-v1.6.0.html`；`python tools/release.py check` 通过。
+- `tools/release.py` 的 Android 版本检查改为读取实际 `android/` 工程（版本由 `../VERSION` 注入），不再检查过期的 `release/_build/android-src` 副本。
+
 ## [1.5.1] - 2026-12-09
 
 ### 变更
