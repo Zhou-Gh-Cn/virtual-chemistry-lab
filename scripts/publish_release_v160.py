@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import base64
 import json
 import os
 import pathlib
@@ -38,12 +39,19 @@ def main():
         data, _ = req('GET', f'{API}/repos/{REPO}')
         info = json.loads(data)
         print('token repo permissions:', info.get('permissions'), 'default_branch:', info.get('default_branch'), 'private:', info.get('private'), flush=True)
-        data, _ = req('GET', f'{API}/repos/{REPO}/actions/permissions')
-        print('actions permissions:', data.decode('utf-8', 'replace'), flush=True)
-        data, _ = req('GET', f'{API}/user')
-        print('user:', data.decode('utf-8', 'replace')[:300], flush=True)
     except Exception:
-        print('diagnostic fetch failed', flush=True)
+        print('repo diagnostic failed', flush=True)
+        traceback.print_exc()
+    try:
+        body = json.dumps({'message': 'Probe token contents write', 'content': base64.b64encode(b'probe').decode(), 'branch': 'main'})
+        data, _ = req('PUT', f'{API}/repos/{REPO}/contents/.release-api-probe', body.encode(), content_type='application/json')
+        info = json.loads(data)
+        print('probe PUT ok, sha=', info.get('content', {}).get('sha'), flush=True)
+        delbody = json.dumps({'message': 'Remove probe', 'sha': info['content']['sha'], 'branch': 'main'})
+        req('DELETE', f'{API}/repos/{REPO}/contents/.release-api-probe', delbody.encode(), content_type='application/json')
+        print('probe DELETE ok', flush=True)
+    except Exception:
+        print('probe failed', flush=True)
         traceback.print_exc()
     notes = pathlib.Path('release-notes-v160.md').read_text(encoding='utf-8')
     release = None
